@@ -1,9 +1,20 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
   ApiPayloadTooLargeResponse,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -12,8 +23,23 @@ import {
   JwtAuthGuard,
   type JwtPayload,
 } from '../auth/jwt-auth.guard.js';
+import { ParseIdPipe } from '../common/parse-id.pipe.js';
+import { ParsePaginationPipe } from '../common/parse-pagination.pipe.js';
 import { ProjectWriteDto } from './dto/project-write.dto.js';
+import { PROJECT_PAGINATION } from './project-pagination.js';
 import { ProjectsService } from './projects.service.js';
+
+const pagePipe = new ParsePaginationPipe({
+  name: 'page',
+  defaultValue: 1,
+  max: PROJECT_PAGINATION.maxPage,
+});
+
+const limitPipe = new ParsePaginationPipe({
+  name: 'limit',
+  defaultValue: PROJECT_PAGINATION.defaultLimit,
+  max: PROJECT_PAGINATION.maxLimit,
+});
 
 // Todas as rotas de projetos exigem usuário autenticado.
 @ApiTags('Projetos')
@@ -34,5 +60,47 @@ export class ProjectsController {
   })
   create(@Body() dto: ProjectWriteDto, @CurrentUser() user: JwtPayload) {
     return this.projectsService.create(dto, user.sub);
+  }
+
+  @Get()
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    schema: {
+      type: 'integer',
+      minimum: 1,
+      maximum: PROJECT_PAGINATION.maxPage,
+      default: 1,
+    },
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    schema: {
+      type: 'integer',
+      minimum: 1,
+      maximum: PROJECT_PAGINATION.maxLimit,
+      default: PROJECT_PAGINATION.defaultLimit,
+    },
+  })
+  @ApiOkResponse({ description: 'Página de projetos do usuário' })
+  @ApiBadRequestResponse({ description: 'page ou limit inválido' })
+  list(
+    @Query('page', pagePipe) page: number,
+    @Query('limit', limitPipe) limit: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.projectsService.list(user.sub, page, limit);
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ description: 'Projeto encontrado' })
+  @ApiBadRequestResponse({ description: 'Id inválido' })
+  @ApiNotFoundResponse({ description: 'Projeto não encontrado' })
+  findById(
+    @Param('id', ParseIdPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.projectsService.findById(id, user.sub);
   }
 }
