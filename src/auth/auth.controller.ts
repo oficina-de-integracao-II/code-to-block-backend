@@ -13,8 +13,11 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { AuthThrottlerGuard } from './auth-throttler.guard.js';
 import { AuthService } from './auth.service.js';
 import { GoogleLoginDto } from './dto/google-login.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -25,18 +28,25 @@ import {
   type JwtPayload,
 } from './jwt-auth.guard.js';
 
+// 5 tentativas/min por IP + e-mail nas rotas que recebem senha.
+const LIMITE_CREDENCIAIS = { default: { limit: 5, ttl: 60_000 } };
+
 @ApiTags('Autenticação')
 @Controller('auth')
+@UseGuards(AuthThrottlerGuard)
+@ApiTooManyRequestsResponse({ description: 'Muitas tentativas' })
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @Throttle(LIMITE_CREDENCIAIS)
   @ApiCreatedResponse({ description: 'Usuário cadastrado com sucesso' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('login')
+  @Throttle(LIMITE_CREDENCIAIS)
   @HttpCode(200)
   @ApiOkResponse({ description: 'Login realizado; retorna o accessToken' })
   @ApiUnauthorizedResponse({ description: 'Credenciais inválidas' })
