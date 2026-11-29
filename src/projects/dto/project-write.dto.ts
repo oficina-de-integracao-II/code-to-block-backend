@@ -34,7 +34,7 @@ function MaxJsonLength(max: number) {
   });
 }
 
-// Corpo do POST /projects.
+// Corpo do POST /projects e do PUT /projects/:id.
 export class ProjectWriteDto {
   @IsString()
   // Vazio ou só espaços: o S05 pede "Escreva um nome para guardar o projeto".

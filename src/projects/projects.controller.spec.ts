@@ -19,6 +19,8 @@ describe('ProjectsController', () => {
     create: vi.fn(),
     list: vi.fn(),
     findById: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
   };
 
   beforeEach(() => {
@@ -54,6 +56,24 @@ describe('ProjectsController', () => {
 
     await expect(controller.findById(3, user)).resolves.toEqual({ id: 3 });
     expect(projectsService.findById).toHaveBeenCalledWith(3, 7);
+  });
+
+  it('update encaminha o id, o payload e o usuário autenticado', async () => {
+    const user = { sub: 7, role: 'USER' } as JwtPayload;
+    projectsService.update.mockResolvedValue({ id: 3 });
+
+    await expect(controller.update(3, dtoValido, user)).resolves.toEqual({
+      id: 3,
+    });
+    expect(projectsService.update).toHaveBeenCalledWith(3, dtoValido, 7);
+  });
+
+  it('remove encaminha o id e o usuário autenticado', async () => {
+    const user = { sub: 7, role: 'USER' } as JwtPayload;
+    projectsService.remove.mockResolvedValue(undefined);
+
+    await expect(controller.remove(3, user)).resolves.toBeUndefined();
+    expect(projectsService.remove).toHaveBeenCalledWith(3, 7);
   });
 });
 

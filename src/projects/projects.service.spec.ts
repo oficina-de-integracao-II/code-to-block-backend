@@ -13,6 +13,8 @@ describe('ProjectsService', () => {
       findMany: vi.fn(),
       findFirst: vi.fn(),
       count: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
     },
     $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
   };
@@ -69,6 +71,66 @@ describe('ProjectsService', () => {
       prisma.project.findFirst.mockResolvedValue(null);
 
       await expect(service.findById(1, 7)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  const naoEncontrado = new Prisma.PrismaClientKnownRequestError(
+    'erro do banco',
+    { code: 'P2025', clientVersion: 'test' },
+  );
+
+  describe('update', () => {
+    it('atualiza filtrando pelo dono, sem trocá-lo', async () => {
+      prisma.project.update.mockResolvedValue({ id: 1 });
+
+      await expect(
+        service.update(1, { ...dto, usuarioId: 99 }, 7),
+      ).resolves.toEqual({ id: 1 });
+
+      const args = prisma.project.update.mock.calls[0][0];
+      expect(args.where).toEqual({ id: 1, usuarioId: 7 });
+      expect(args.data).toEqual(dto);
+      expect(args.select).not.toHaveProperty('usuarioId');
+    });
+
+    it('responde 404 quando não encontra o projeto do dono', async () => {
+      prisma.project.update.mockRejectedValue(naoEncontrado);
+
+      await expect(service.update(1, dto, 7)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('repassa erros inesperados do banco', async () => {
+      const erro = new Error('conexão perdida');
+      prisma.project.update.mockRejectedValue(erro);
+
+      await expect(service.update(1, dto, 7)).rejects.toBe(erro);
+    });
+  });
+
+  describe('remove', () => {
+    it('remove filtrando pelo dono', async () => {
+      prisma.project.delete.mockResolvedValue({ id: 1 });
+
+      await expect(service.remove(1, 7)).resolves.toBeUndefined();
+      expect(prisma.project.delete.mock.calls[0][0].where).toEqual({
+        id: 1,
+        usuarioId: 7,
+      });
+    });
+
+    it('responde 404 quando não encontra o projeto do dono', async () => {
+      prisma.project.delete.mockRejectedValue(naoEncontrado);
+
+      await expect(service.remove(1, 7)).rejects.toThrow(NotFoundException);
+    });
+
+    it('repassa erros inesperados do banco', async () => {
+      const erro = new Error('conexão perdida');
+      prisma.project.delete.mockRejectedValue(erro);
+
+      await expect(service.remove(1, 7)).rejects.toBe(erro);
     });
   });
 

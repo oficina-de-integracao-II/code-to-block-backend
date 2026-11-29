@@ -7,6 +7,20 @@ import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { ProjectWriteDto } from './dto/project-write.dto.js';
 
+const NOT_FOUND_MESSAGE = 'Projeto não encontrado';
+
+// P2025: o update ou delete não achou um registro com o id e o dono pedidos.
+function toHttpError(error: unknown) {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2025'
+  ) {
+    return new NotFoundException(NOT_FOUND_MESSAGE);
+  }
+
+  return error;
+}
+
 // Campos do contrato `Project`; usuarioId fica de fora da resposta.
 const projectSelect = {
   id: true,
@@ -49,7 +63,7 @@ export class ProjectsService {
     });
 
     if (!project) {
-      throw new NotFoundException('Projeto não encontrado');
+      throw new NotFoundException(NOT_FOUND_MESSAGE);
     }
 
     return project;
@@ -76,6 +90,36 @@ export class ProjectsService {
         throw new UnauthorizedException('Token inválido ou expirado');
       }
       throw error;
+    }
+  }
+
+  // O dono entra no `where` do próprio update (e do delete), então a checagem e
+  // a escrita são uma operação só. O atualizadoEm é preenchido pelo Prisma
+  // (@updatedAt).
+  async update(id: number, dto: ProjectWriteDto, usuarioId: number) {
+    try {
+      return await this.prisma.project.update({
+        where: { id, usuarioId },
+        data: {
+          nome: dto.nome,
+          codigoFonte: dto.codigoFonte,
+          estadoBlocos: dto.estadoBlocos,
+        },
+        select: projectSelect,
+      });
+    } catch (error) {
+      throw toHttpError(error);
+    }
+  }
+
+  async remove(id: number, usuarioId: number) {
+    try {
+      await this.prisma.project.delete({
+        where: { id, usuarioId },
+        select: { id: true },
+      });
+    } catch (error) {
+      throw toHttpError(error);
     }
   }
 }
