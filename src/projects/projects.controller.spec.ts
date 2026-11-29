@@ -17,6 +17,8 @@ describe('ProjectsController', () => {
 
   const projectsService = {
     create: vi.fn(),
+    list: vi.fn(),
+    findById: vi.fn(),
   };
 
   beforeEach(() => {
@@ -35,6 +37,23 @@ describe('ProjectsController', () => {
       ...dtoValido,
     });
     expect(projectsService.create).toHaveBeenCalledWith(dtoValido, 7);
+  });
+
+  it('list encaminha a paginação e o id do usuário autenticado', async () => {
+    const user = { sub: 7, role: 'USER' } as JwtPayload;
+    const pagina = { items: [], page: 2, limit: 5, total: 0 };
+    projectsService.list.mockResolvedValue(pagina);
+
+    await expect(controller.list(2, 5, user)).resolves.toEqual(pagina);
+    expect(projectsService.list).toHaveBeenCalledWith(7, 2, 5);
+  });
+
+  it('findById encaminha o id e o usuário autenticado', async () => {
+    const user = { sub: 7, role: 'USER' } as JwtPayload;
+    projectsService.findById.mockResolvedValue({ id: 3 });
+
+    await expect(controller.findById(3, user)).resolves.toEqual({ id: 3 });
+    expect(projectsService.findById).toHaveBeenCalledWith(3, 7);
   });
 });
 

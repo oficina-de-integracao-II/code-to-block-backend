@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -10,7 +10,11 @@ describe('ProjectsService', () => {
   const prisma = {
     project: {
       create: vi.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      count: vi.fn(),
     },
+    $transaction: vi.fn((queries: Promise<unknown>[]) => Promise.all(queries)),
   };
 
   const dto = {
@@ -22,6 +26,50 @@ describe('ProjectsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new ProjectsService(prisma as unknown as PrismaService);
+  });
+
+  describe('list', () => {
+    it('filtra pelo dono, ordena por atualização e pagina', async () => {
+      prisma.project.findMany.mockResolvedValue([{ id: 3 }]);
+      prisma.project.count.mockResolvedValue(21);
+
+      await expect(service.list(7, 3, 10)).resolves.toEqual({
+        items: [{ id: 3 }],
+        page: 3,
+        limit: 10,
+        total: 21,
+      });
+
+      const args = prisma.project.findMany.mock.calls[0][0];
+      expect(args).toMatchObject({
+        where: { usuarioId: 7 },
+        orderBy: [{ atualizadoEm: 'desc' }, { id: 'desc' }],
+        skip: 20,
+        take: 10,
+      });
+      expect(args.select).not.toHaveProperty('usuarioId');
+      expect(prisma.project.count).toHaveBeenCalledWith({
+        where: { usuarioId: 7 },
+      });
+    });
+  });
+
+  describe('findById', () => {
+    it('busca pelo id e pelo dono', async () => {
+      prisma.project.findFirst.mockResolvedValue({ id: 1 });
+
+      await expect(service.findById(1, 7)).resolves.toEqual({ id: 1 });
+      expect(prisma.project.findFirst.mock.calls[0][0].where).toEqual({
+        id: 1,
+        usuarioId: 7,
+      });
+    });
+
+    it('responde 404 quando não encontra o projeto do dono', async () => {
+      prisma.project.findFirst.mockResolvedValue(null);
+
+      await expect(service.findById(1, 7)).rejects.toThrow(NotFoundException);
+    });
   });
 
   describe('create', () => {

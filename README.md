@@ -296,6 +296,8 @@ Rotas restritas por perfil: `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles('AD
 
 **Projetos:** `POST /projects` recebe `{ nome, codigoFonte, estadoBlocos }` e o dono é sempre o usuário do token (um `usuarioId` no corpo é ignorado). Limites por campo, definidos em `PROJECT_LIMITS` (`src/projects/dto/project-write.dto.ts`): `nome` até 100 caracteres, `codigoFonte` até 10.000 e `estadoBlocos` até 50.000 caracteres como JSON. Campo acima do limite retorna 400 indicando o campo; corpo da requisição acima de 100 kB retorna 413. O limite de profundidade comporta cerca de 750 blocos encadeados no `estadoBlocos` (o teto vem da serialização de JSON do Prisma, que falha a partir de uns 2.100 níveis). Nenhum campo aceita o caractere nulo (`\u0000`), e conta removida com token ainda válido recebe 401.
 
+`GET /projects` devolve `{ items, page, limit, total }` só com os projetos do usuário do token, do atualizado há menos tempo para o mais antigo. `page` começa em 1 (padrão 1, até 1.000.000) e `limit` vai de 1 a 50 (padrão 10), conforme `PROJECT_PAGINATION` (`src/projects/project-pagination.ts`); valor fora disso retorna 400. `GET /projects/:id` retorna 404 tanto para id inexistente quanto para projeto de outro usuário, sem revelar que ele existe.
+
 ---
 
 ## Estratégia de Testes

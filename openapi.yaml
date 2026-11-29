@@ -346,7 +346,9 @@ paths:
       description: |
         Retorna somente projetos do usuário autenticado,
         ordenados pela atualização mais recente primeiro.
-        O limite máximo de itens por página será definido na implementação.
+        São no máximo 50 itens por página. page ou limit fora do intervalo,
+        não inteiro, vazio ou repetido retorna 400. Uma página além da última
+        retorna items vazio.
       security:
         - bearerAuth: []
       parameters:
@@ -357,14 +359,16 @@ paths:
           schema:
             type: integer
             minimum: 1
+            maximum: 1000000
             default: 1
         - name: limit
           in: query
           required: false
-          description: Quantidade de itens por página; o máximo será definido depois.
+          description: Quantidade de itens por página.
           schema:
             type: integer
             minimum: 1
+            maximum: 50
             default: 10
       responses:
         '200':
@@ -396,6 +400,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
