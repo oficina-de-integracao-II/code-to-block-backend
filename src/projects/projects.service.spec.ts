@@ -174,6 +174,16 @@ describe('ProjectsService', () => {
       await expect(service.create(dto, 7)).rejects.toBe(erro);
     });
 
+    it('repassa outros erros conhecidos do Prisma', async () => {
+      const erro = new Prisma.PrismaClientKnownRequestError('erro do banco', {
+        code: 'P2002',
+        clientVersion: 'test',
+      });
+      prisma.project.create.mockRejectedValue(erro);
+
+      await expect(service.create(dto, 7)).rejects.toBe(erro);
+    });
+
     it('não devolve o dono do projeto na resposta', async () => {
       prisma.project.create.mockResolvedValue({ id: 1 });
 
