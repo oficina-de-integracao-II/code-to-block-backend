@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, type PipeTransform } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  type PipeTransform,
+} from '@nestjs/common';
 
 // Maior valor de uma coluna INTEGER do Postgres. Acima disso o Prisma falha
 // com erro interno em vez de simplesmente não encontrar o registro.

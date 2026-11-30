@@ -44,7 +44,11 @@ describe('POST /auth/register (integração)', () => {
   it('retorna 201 com accessToken e o nome enviado pelo cliente', async () => {
     const res = await http()
       .post('/auth/register')
-      .send({ nome: 'Ana Silva', email: 'ana@example.com', senha: 'senha-segura-123' })
+      .send({
+        nome: 'Ana Silva',
+        email: 'ana@example.com',
+        senha: 'senha-segura-123',
+      })
       .expect(201);
 
     const user = await prisma.user.findUniqueOrThrow({
@@ -67,7 +71,11 @@ describe('POST /auth/register (integração)', () => {
   it('não expõe senha nem hash na resposta', async () => {
     const res = await http()
       .post('/auth/register')
-      .send({ nome: 'Ana', email: 'ana@example.com', senha: 'senha-segura-123' })
+      .send({
+        nome: 'Ana',
+        email: 'ana@example.com',
+        senha: 'senha-segura-123',
+      })
       .expect(201);
 
     expect(res.body).not.toHaveProperty('senha');
@@ -78,7 +86,11 @@ describe('POST /auth/register (integração)', () => {
   it('armazena a senha apenas como hash bcrypt', async () => {
     await http()
       .post('/auth/register')
-      .send({ nome: 'Ana', email: 'ana@example.com', senha: 'senha-segura-123' })
+      .send({
+        nome: 'Ana',
+        email: 'ana@example.com',
+        senha: 'senha-segura-123',
+      })
       .expect(201);
 
     const user = await prisma.user.findUniqueOrThrow({
@@ -86,7 +98,9 @@ describe('POST /auth/register (integração)', () => {
     });
 
     expect(user.senhaHash).not.toBe('senha-segura-123');
-    expect(await bcrypt.compare('senha-segura-123', user.senhaHash!)).toBe(true);
+    expect(await bcrypt.compare('senha-segura-123', user.senhaHash!)).toBe(
+      true,
+    );
   });
 
   it('retorna 400 em dados inválidos', async () => {
@@ -103,7 +117,11 @@ describe('POST /auth/register (integração)', () => {
 
     await http()
       .post('/auth/register')
-      .send({ nome: 'Outra Ana', email: 'ana@example.com', senha: 'senha-segura-123' })
+      .send({
+        nome: 'Outra Ana',
+        email: 'ana@example.com',
+        senha: 'senha-segura-123',
+      })
       .expect(409);
   });
 });

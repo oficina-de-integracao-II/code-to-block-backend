@@ -15,12 +15,16 @@ export async function getTestDatabase() {
   if (!container) {
     const url =
       process.env.TEST_DATABASE_URL ??
-      (container = await new PostgreSqlContainer('postgres:16').start()).getConnectionUri();
+      (container = await new PostgreSqlContainer(
+        'postgres:16',
+      ).start()).getConnectionUri();
     execSync('npx prisma migrate deploy', {
       env: { ...process.env, DATABASE_URL: url },
       stdio: 'pipe',
     });
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+    prisma = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: url }),
+    });
   }
 
   return {
