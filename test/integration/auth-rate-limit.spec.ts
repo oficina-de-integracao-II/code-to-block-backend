@@ -9,7 +9,9 @@ describe('Limite de tentativas em /auth (integração)', () => {
   const tentarLogin = (email: string) =>
     http().post('/auth/login').send({ email, senha: 'senha-errada' });
 
-  beforeAll(async () => {
+  // App nova a cada teste: os contadores ficam em memória, então nenhum
+  // cenário herda tentativas de outro.
+  beforeEach(async () => {
     const { url } = await getTestDatabase();
     process.env.DATABASE_URL = url;
 
@@ -25,13 +27,9 @@ describe('Limite de tentativas em /auth (integração)', () => {
     await app.init();
   });
 
-  afterAll(async () => {
-    try {
-      await app?.close();
-    } finally {
-      await teardownTestDatabase();
-    }
-  });
+  afterEach(() => app?.close());
+
+  afterAll(() => teardownTestDatabase());
 
   it('retorna 429 após 5 tentativas de login para o mesmo e-mail', async () => {
     for (let i = 0; i < 5; i++) {
@@ -48,6 +46,36 @@ describe('Limite de tentativas em /auth (integração)', () => {
   });
 
   it('não bloqueia outro e-mail vindo do mesmo IP (alunos na mesma sala)', async () => {
+    for (let i = 0; i < 5; i++) {
+      await tentarLogin('bloqueado@example.com').expect(401);
+    }
+    await tentarLogin('bloqueado@example.com').expect(429);
+
     await tentarLogin('colega@example.com').expect(401);
+  });
+
+  it('retorna 429 após 5 tentativas de cadastro com o mesmo e-mail', async () => {
+    // Sem `senha`: o guard conta antes do ValidationPipe (400, sem bcrypt).
+    const tentarCadastro = () =>
+      http().post('/auth/register').send({ email: 'novo@example.com' });
+    for (let i = 0; i < 5; i++) {
+      await tentarCadastro().expect(400);
+    }
+
+    await tentarCadastro().expect(429);
+  });
+
+  it('trocar o e-mail não escapa do teto por IP', async () => {
+    for (let i = 0; i < 100; i++) {
+      await http()
+        .post('/auth/login')
+        .send({ email: `x${i}@example.com` })
+        .expect(400);
+    }
+
+    await http()
+      .post('/auth/login')
+      .send({ email: 'x100@example.com' })
+      .expect(429);
   });
 });
