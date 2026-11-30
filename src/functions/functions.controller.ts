@@ -34,7 +34,8 @@ import { FunctionsService } from './functions.service.js';
 
 /**
  * Catálogo de funções. Toda rota exige usuário autenticado; as de escrita
- * exigem também o perfil ADMIN.
+ * exigem também o perfil ADMIN. O `RolesGuard` de cada rota de escrita roda
+ * depois do `JwtAuthGuard` da classe, por isso já recebe o usuário do token.
  */
 @ApiTags('Funções')
 @ApiBearerAuth()
