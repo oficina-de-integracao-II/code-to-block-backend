@@ -152,9 +152,7 @@ backend/
 │   ├── app.module.ts
 │   └── main.ts
 ├── test/
-│   ├── unit/
-│   ├── integration/
-│   └── e2e/                       # testes de fluxo de API completo
+│   └── integration/               # integração + fluxo completo (full-flow.spec.ts)
 ├── prisma/
 │   ├── schema.prisma
 │   └── migrations/
@@ -316,7 +314,7 @@ Rotas restritas por perfil: `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles('AD
 | Unitário | Regras de negócio dos services (Auth, Functions, Projects) com mocks de repositório | Vitest |
 | Integração | Endpoints reais da API contra banco de teste efêmero | Vitest + Supertest + Testcontainers |
 | Auth/OAuth | Fluxo Google mockado (stub do provedor, sem chamadas reais em CI) | Vitest (verificador do Google substituído por stub) |
-| Contrato | Validação de payloads de entrada/saída (DTOs) | class-validator + testes de schema |
+| Contrato | Entrada (DTOs) e respostas da API contra o openapi.yaml | class-validator + Ajv |
 
 **Meta de cobertura:** 70–80% nos módulos `auth/` e `functions/`, por concentrarem regras de negócio e segurança mais sensíveis.
 
@@ -330,7 +328,8 @@ lint → build → testes unitários → subir banco de teste (Testcontainers/se
 
 - **Unitário:** arquivo `*.spec.ts` ao lado do código testado (ex.: `src/auth/auth.service.ts` → `src/auth/auth.service.spec.ts`). Roda com `npm run test` / `npm run test:cov`, sem Docker. Mocke dependências externas (repositórios Prisma, serviços HTTP, verificador do Google) com `vi.fn()`/`vi.mock()` do Vitest ou providers fake no `Test.createTestingModule`, para o teste não depender de rede ou banco.
 - **Integração:** arquivo `*.spec.ts` em `test/integration/`. Roda com `npm run test:integration`, que sobe um PostgreSQL efêmero via Testcontainers e aplica as migrations do Prisma (ver `test/integration/setup.ts`). Use `getTestDatabase()` para obter o `PrismaClient` conectado ao container e `cleanDatabase()` no `afterEach` para limpar as tabelas entre testes do mesmo arquivo. Para testar endpoints HTTP reais, suba a aplicação Nest com `Test.createTestingModule` + `setupApp()` e bata nela com `supertest` (veja `test/integration/health.spec.ts`).
-- **Contrato/DTO:** valide payloads de entrada/saída com `class-validator` nos próprios testes unitários do controller, sem precisar de banco.
+- **Fluxo completo:** `test/integration/full-flow.spec.ts` percorre cadastro → login → listar funções → criar projeto → carregar projeto → logout → token recusado, validando cada resposta contra o `openapi.yaml`.
+- **Contrato:** entrada validada por `class-validator` nos testes unitários do controller; respostas validadas contra o `openapi.yaml` com `expectMatchesContract(método, rota, res)` (`test/integration/openapi-contract.ts`, Ajv). Use o helper em novos testes de rota: status fora do contrato ou corpo fora do schema falham o teste.
 
 **Meta de cobertura:** o `vitest.config.ts` aplica um limite mínimo de 70% (statements, branches, functions, lines) para os módulos `src/auth/**` e `src/functions/**`, validado em `npm run test:cov` e no CI.
 
