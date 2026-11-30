@@ -64,6 +64,19 @@ describe('HttpExceptionFilter', () => {
     });
   });
 
+  it('reconhece o erro do body-parser embrulhado pelo NestJS em `cause`', () => {
+    const cause = Object.assign(new Error('request entity too large'), {
+      type: 'entity.too.large',
+      status: 413,
+      expose: true,
+    });
+    const erro = new HttpException(cause.message, 413, { cause });
+
+    expect(responder(erro).body.message).toBe(
+      'Corpo da requisição excede o limite do servidor',
+    );
+  });
+
   it('mantém o status 4xx e a mensagem pública de outros erros do body-parser', () => {
     const erro = Object.assign(new Error('unsupported charset "LATIN1"'), {
       type: 'charset.unsupported',
