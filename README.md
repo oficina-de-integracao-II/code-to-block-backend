@@ -298,6 +298,8 @@ Rotas restritas por perfil: `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles('AD
 
 `GET /projects` devolve `{ items, page, limit, total }` só com os projetos do usuário do token, do atualizado há menos tempo para o mais antigo. `page` começa em 1 (padrão 1, até 1.000.000) e `limit` vai de 1 a 50 (padrão 10), conforme `PROJECT_PAGINATION` (`src/projects/project-pagination.ts`); valor fora disso retorna 400. `GET /projects/:id` retorna 404 tanto para id inexistente quanto para projeto de outro usuário, sem revelar que ele existe.
 
+`PUT /projects/:id` substitui `{ nome, codigoFonte, estadoBlocos }`, com as mesmas regras e limites da criação, e renova o `atualizadoEm` (o projeto passa para o topo da lista). `DELETE /projects/:id` responde 204. Nos dois, só o dono consegue: os demais recebem o mesmo 404 de um id inexistente.
+
 ---
 
 ## Estratégia de Testes

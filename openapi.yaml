@@ -411,7 +411,11 @@ paths:
       tags: [Projects]
       operationId: updateProject
       summary: Atualiza um projeto do usuário autenticado
-      description: Retorna 404 se o projeto não existir ou pertencer a outro usuário.
+      description: |
+        Substitui nome, codigoFonte e estadoBlocos, com as mesmas regras de
+        validação da criação, e renova atualizadoEm. O dono não muda: um
+        usuarioId no corpo é ignorado. Retorna 404 se o projeto não existir
+        ou pertencer a outro usuário.
       security:
         - bearerAuth: []
       requestBody:
@@ -450,6 +454,8 @@ paths:
       responses:
         '204':
           description: Projeto excluído
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':

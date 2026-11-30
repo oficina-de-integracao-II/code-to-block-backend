@@ -1,9 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -11,6 +15,7 @@ import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiPayloadTooLargeResponse,
@@ -102,5 +107,34 @@ export class ProjectsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.projectsService.findById(id, user.sub);
+  }
+
+  @Put(':id')
+  @ApiOkResponse({ description: 'Projeto atualizado' })
+  @ApiBadRequestResponse({
+    description: 'Id ou campos inválidos, ou acima do limite de tamanho',
+  })
+  @ApiNotFoundResponse({ description: 'Projeto não encontrado' })
+  @ApiPayloadTooLargeResponse({
+    description: 'Corpo da requisição acima do limite do servidor',
+  })
+  update(
+    @Param('id', ParseIdPipe) id: number,
+    @Body() dto: ProjectWriteDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.projectsService.update(id, dto, user.sub);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiNoContentResponse({ description: 'Projeto removido' })
+  @ApiBadRequestResponse({ description: 'Id inválido' })
+  @ApiNotFoundResponse({ description: 'Projeto não encontrado' })
+  remove(
+    @Param('id', ParseIdPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.projectsService.remove(id, user.sub);
   }
 }
