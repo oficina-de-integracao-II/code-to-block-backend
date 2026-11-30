@@ -159,24 +159,26 @@ npm ci → contrato OpenAPI → formatação → lint → tipos → build
 
 O contrato é o [`openapi.yaml`](openapi.yaml), servido como Swagger em `http://localhost:3000/docs`, com campos, limites, erros e exemplos. Rotas protegidas usam `Authorization: Bearer <accessToken>`, e todo erro segue o formato `{ statusCode, message, error }`.
 
-| Método | Rota | Descrição | Acesso |
-|---|---|---|---|
-| GET | `/health` | Verifica se a API está no ar | público |
-| POST | `/auth/register` | Cadastro com e-mail e senha | público |
-| POST | `/auth/login` | Login com e-mail e senha | público |
-| POST | `/auth/google` | Login com ID token do Google | público |
-| GET | `/auth/me` | Usuário autenticado | autenticado |
-| POST | `/auth/logout` | Revoga o token atual | autenticado |
-| GET | `/functions` | Lista o catálogo | autenticado |
-| GET | `/functions/:id` | Detalha uma função | autenticado |
-| POST | `/functions` | Cria uma função | ADMIN |
-| PUT | `/functions/:id` | Substitui uma função | ADMIN |
-| DELETE | `/functions/:id` | Remove uma função | ADMIN |
-| POST | `/projects` | Cria um projeto | autenticado |
-| GET | `/projects` | Lista os seus projetos, com paginação | autenticado |
-| GET | `/projects/:id` | Carrega um projeto seu | dono |
-| PUT | `/projects/:id` | Atualiza um projeto seu | dono |
-| DELETE | `/projects/:id` | Remove um projeto seu | dono |
+| Método | Rota | Descrição | Acesso | RF |
+|---|---|---|---|---|
+| GET | `/health` | Verifica se a API está no ar | público | — |
+| POST | `/auth/register` | Cadastro com e-mail e senha | público | RF01 |
+| POST | `/auth/login` | Login com e-mail e senha | público | RF03 |
+| POST | `/auth/google` | Login com ID token do Google | público | RF02 |
+| GET | `/auth/me` | Usuário autenticado | autenticado | RF03 |
+| POST | `/auth/logout` | Revoga o token atual | autenticado | RF04 |
+| GET | `/functions` | Lista o catálogo | autenticado | RF06 |
+| GET | `/functions/:id` | Detalha uma função | autenticado | RF07, RF08 |
+| POST | `/functions` | Cria uma função | ADMIN | RF19 |
+| PUT | `/functions/:id` | Substitui uma função | ADMIN | RF19 |
+| DELETE | `/functions/:id` | Remove uma função | ADMIN | RF19 |
+| POST | `/projects` | Cria um projeto | autenticado | RF05, RF17 |
+| GET | `/projects` | Lista os seus projetos, com paginação | autenticado | RF05, RF18 |
+| GET | `/projects/:id` | Carrega um projeto seu | dono | RF05, RF18 |
+| PUT | `/projects/:id` | Atualiza um projeto seu | dono | RF05, RF17 |
+| DELETE | `/projects/:id` | Remove um projeto seu | dono | — |
+
+A coluna RF segue a numeração do [`REQUISITOS.md`](REQUISITOS.md), a fonte oficial dos requisitos.
 
 Para proteger uma rota nova, use `@UseGuards(JwtAuthGuard)` com `@CurrentUser()`. Para restringir por perfil, use `@UseGuards(JwtAuthGuard, RolesGuard)` com `@Roles('ADMIN')`.
 
