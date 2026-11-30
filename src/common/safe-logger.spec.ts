@@ -43,6 +43,16 @@ describe('SafeLogger', () => {
     expect(impresso()).not.toContain(jwt);
   });
 
+  it('mascara token no stack passado à parte (como o Nest loga um erro 500)', () => {
+    new SafeLogger().error(
+      'Falha no login com Google',
+      `Error: Invalid token signature: ${jwt}\n    at GoogleVerifier.verify (google-verifier.js:10:5)`,
+    );
+
+    expect(impresso()).toContain('at GoogleVerifier.verify');
+    expect(impresso()).not.toContain(jwt);
+  });
+
   it('mascara JWT, hash e Bearer em mensagens de texto', () => {
     const logger = new SafeLogger();
     logger.warn(`ID token recusado: ${jwt}`);
