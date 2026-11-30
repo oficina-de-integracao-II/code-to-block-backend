@@ -77,6 +77,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/login:
     post:
@@ -106,6 +108,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/google:
     post:
@@ -138,6 +142,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/me:
     get:
@@ -156,6 +162,8 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /auth/logout:
     post:
@@ -172,6 +180,8 @@ paths:
           description: Sessão encerrada
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /functions:
     get:
@@ -479,6 +489,13 @@ components:
         minimum: 1
 
   responses:
+    TooManyRequests:
+      description: Muitas tentativas; limite de requisições excedido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+
     BadRequest:
       description: Requisição inválida ou campos fora do formato esperado
       content:

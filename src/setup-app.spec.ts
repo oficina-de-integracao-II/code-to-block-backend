@@ -117,4 +117,21 @@ describe('Base HTTP (integração)', () => {
       .set('Origin', 'http://localhost:5173')
       .expect('Access-Control-Allow-Origin', 'http://localhost:5173');
   });
+
+  it('CORS não libera outras origens', async () => {
+    const res = await http().get('/health').set('Origin', 'https://evil.com');
+
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('envia cabeçalhos de segurança do Helmet', async () => {
+    const res = await http().get('/health').expect(200);
+
+    expect(res.headers).toMatchObject({
+      'x-content-type-options': 'nosniff',
+      'x-frame-options': 'SAMEORIGIN',
+      'content-security-policy': expect.stringContaining("default-src 'self'"),
+    });
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  });
 });

@@ -13,8 +13,10 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { GoogleLoginDto } from './dto/google-login.dto.js';
 import { LoginDto } from './dto/login.dto.js';
@@ -27,6 +29,8 @@ import {
 
 @ApiTags('Autenticação')
 @Controller('auth')
+@UseGuards(ThrottlerGuard)
+@ApiTooManyRequestsResponse({ description: 'Muitas tentativas' })
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
@@ -45,6 +49,7 @@ export class AuthController {
   }
 
   @Post('google')
+  @SkipThrottle({ credenciais: true })
   @HttpCode(200)
   @ApiOkResponse({
     description: 'Login Google realizado; retorna o accessToken',
@@ -55,6 +60,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @SkipThrottle({ credenciais: true })
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOkResponse({ description: 'Usuário autenticado' })
@@ -66,6 +72,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @SkipThrottle({ credenciais: true })
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
