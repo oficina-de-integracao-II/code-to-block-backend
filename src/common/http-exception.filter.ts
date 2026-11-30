@@ -18,10 +18,11 @@ type BodyParserError = {
 };
 
 /**
- * Converte um erro do body-parser (corpo grande demais, charset não suportado)
- * na HttpException do contrato: eles trazem o status 4xx e, com `expose`, uma
- * mensagem segura para o cliente. O NestJS já os embrulha numa HttpException,
- * com o erro original em `cause`; sem embrulho, sairiam como 500.
+ * Converte um erro do body-parser (corpo grande demais, JSON malformado,
+ * charset não suportado) na HttpException do contrato: eles trazem o status 4xx
+ * e, com `expose`, uma mensagem segura para o cliente. O NestJS já os embrulha
+ * numa HttpException, com o erro original em `cause`; sem embrulho, sairiam como
+ * 500.
  */
 function fromBodyParser(exception: unknown) {
   const original =
