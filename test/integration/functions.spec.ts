@@ -1,4 +1,5 @@
 import { type INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
@@ -9,10 +10,13 @@ import {
   teardownTestDatabase,
 } from './setup.js';
 
-// TODO(BE-10): cobrir 401 sem token quando o JwtAuthGuard existir.
 describe('catálogo de funções (integração com banco real)', () => {
   let app: INestApplication;
   let prisma: PrismaClient;
+  let authorization: string;
+  const http = () => request(app.getHttpServer());
+  const get = (path: string) =>
+    http().get(path).set('Authorization', authorization);
 
   beforeAll(async () => {
     const db = await getTestDatabase();
@@ -33,6 +37,17 @@ describe('catálogo de funções (integração com banco real)', () => {
 
     setupApp(app);
     await app.init();
+  });
+
+  beforeEach(async () => {
+    const user = await prisma.user.create({
+      data: { nome: 'Ana', email: 'ana@example.com' },
+    });
+    const token = new JwtService({ secret: process.env.JWT_SECRET }).sign({
+      sub: user.id,
+      role: user.role,
+    });
+    authorization = `Bearer ${token}`;
   });
 
   afterEach(async () => {
@@ -59,13 +74,27 @@ describe('catálogo de funções (integração com banco real)', () => {
     });
   }
 
+  describe.each(['/functions', '/functions/1'])(
+    'autenticação em GET %s',
+    (path) => {
+      it('retorna 401 sem token', async () => {
+        await http().get(path).expect(401);
+      });
+
+      it('retorna 401 com token inválido', async () => {
+        await http()
+          .get(path)
+          .set('Authorization', 'Bearer token-invalido')
+          .expect(401);
+      });
+    },
+  );
+
   describe('GET /functions', () => {
     it('retorna as seis funções criadas pelo seed', async () => {
       await seedFunctionCatalog(prisma);
 
-      const res = await request(app.getHttpServer())
-        .get('/functions')
-        .expect(200);
+      const res = await get('/functions').expect(200);
 
       expect(res.body).toHaveLength(6);
       expect(res.body.map((fn: { nome: string }) => fn.nome)).toEqual([
@@ -82,9 +111,7 @@ describe('catálogo de funções (integração com banco real)', () => {
       await seedFunctionCatalog(prisma);
       await seedFunctionCatalog(prisma);
 
-      const res = await request(app.getHttpServer())
-        .get('/functions')
-        .expect(200);
+      const res = await get('/functions').expect(200);
 
       expect(res.body).toHaveLength(6);
     });
@@ -93,9 +120,7 @@ describe('catálogo de funções (integração com banco real)', () => {
       const a = await criarFuncao('piscar_led', { pino: 13 });
       const b = await criarFuncao('ler_sensor');
 
-      const res = await request(app.getHttpServer())
-        .get('/functions')
-        .expect(200);
+      const res = await get('/functions').expect(200);
 
       expect(res.body).toEqual([
         {
@@ -116,7 +141,7 @@ describe('catálogo de funções (integração com banco real)', () => {
     });
 
     it('retorna 200 com lista vazia quando não há funções', async () => {
-      await request(app.getHttpServer()).get('/functions').expect(200, []);
+      await get('/functions').expect(200, []);
     });
   });
 
@@ -124,22 +149,18 @@ describe('catálogo de funções (integração com banco real)', () => {
     it('retorna 200 com os detalhes da função', async () => {
       const fn = await criarFuncao('piscar_led', { pino: 13 });
 
-      await request(app.getHttpServer())
-        .get(`/functions/${fn.id}`)
-        .expect(200, {
-          id: fn.id,
-          nome: 'piscar_led',
-          descricao: 'Descrição de piscar_led',
-          codigoArduino: 'piscar_led();',
-          blocoDefinicao: { type: 'piscar_led', message0: 'piscar_led' },
-          parametros: { pino: 13 },
-        });
+      await get(`/functions/${fn.id}`).expect(200, {
+        id: fn.id,
+        nome: 'piscar_led',
+        descricao: 'Descrição de piscar_led',
+        codigoArduino: 'piscar_led();',
+        blocoDefinicao: { type: 'piscar_led', message0: 'piscar_led' },
+        parametros: { pino: 13 },
+      });
     });
 
     it('retorna 404 para id inexistente', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/functions/999999')
-        .expect(404);
+      const res = await get('/functions/999999').expect(404);
 
       expect(res.body).toEqual({
         statusCode: 404,
@@ -151,7 +172,7 @@ describe('catálogo de funções (integração com banco real)', () => {
     it.each(['abc', '0', '99999999999'])(
       'retorna 400 para id inválido (%s)',
       async (id) => {
-        await request(app.getHttpServer()).get(`/functions/${id}`).expect(400);
+        await get(`/functions/${id}`).expect(400);
       },
     );
   });
