@@ -21,21 +21,31 @@ export function expectMatchesContract(
   path: string,
   res: { status: number; body: unknown },
 ) {
+  const verb = method.toLowerCase();
   const status = String(res.status);
-  const response = spec.paths[path]?.[method]?.responses?.[status];
-  expect(
-    response,
-    `${method.toUpperCase()} ${path} → ${status} não está no contrato`,
-  ).toBeDefined();
+  const rota = `${verb.toUpperCase()} ${path} → ${status}`;
+  const response = spec.paths[path]?.[verb]?.responses?.[status];
+  expect(response, `${rota} não está no contrato`).toBeDefined();
 
   const shared: string | undefined = response.$ref?.split('/').pop();
   const base = shared
     ? ['components', 'responses', shared]
-    : ['paths', path, method, 'responses', status];
-  if (!(shared ? spec.components.responses[shared] : response).content) return;
+    : ['paths', path, verb, 'responses', status];
+  if (!(shared ? spec.components.responses[shared] : response).content) {
+    // Sem `content` no contrato (ex.: 204), a resposta não pode ter corpo.
+    expect(res.body ?? {}, `${rota} não deveria ter corpo`).toEqual({});
+    return;
+  }
 
   const validate = ajv.getSchema(
     pointer(...base, 'content', 'application/json', 'schema'),
-  )!;
-  expect(validate(res.body), ajv.errorsText(validate.errors)).toBe(true);
+  );
+  expect(validate, `${rota} sem schema application/json`).toBeDefined();
+  const valido = validate!(res.body);
+  // `params` traz o detalhe que o errorsText omite (ex.: qual propriedade sobrou).
+  const detalhe = JSON.stringify(validate!.errors?.map((e) => e.params));
+  expect(
+    valido,
+    `${rota}: ${ajv.errorsText(validate!.errors, { dataVar: 'corpo' })} ${detalhe}`,
+  ).toBe(true);
 }

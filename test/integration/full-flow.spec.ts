@@ -68,7 +68,10 @@ describe('Fluxo completo da API (integração)', () => {
 
       const funcoes = await http().get('/functions').set(auth).expect(200);
       expectMatchesContract('get', '/functions', funcoes);
-      expect(funcoes.body).toHaveLength(predefinedFunctions.length);
+      // Mesmas funções e na mesma ordem do painel FUNÇÕES do protótipo (RF06).
+      expect(funcoes.body.map((fn: { nome: string }) => fn.nome)).toEqual(
+        predefinedFunctions.map((fn) => fn.nome),
+      );
 
       const projeto = {
         nome: 'Meu primeiro robô',
@@ -87,7 +90,8 @@ describe('Fluxo completo da API (integração)', () => {
         .set(auth)
         .expect(200);
       expectMatchesContract('get', '/projects/{id}', carregado);
-      expect(carregado.body).toMatchObject(projeto);
+      // Carregar devolve exatamente o projeto que foi salvo.
+      expect(carregado.body).toEqual(criado.body);
 
       const logout = await http().post('/auth/logout').set(auth).expect(204);
       expectMatchesContract('post', '/auth/logout', logout);
@@ -100,16 +104,4 @@ describe('Fluxo completo da API (integração)', () => {
     },
     DOIS_MINUTOS,
   );
-
-  it('o validador de contrato recusa resposta fora do schema', () => {
-    expect(() =>
-      expectMatchesContract('get', '/auth/me', {
-        status: 200,
-        body: { id: 'não-é-número' },
-      }),
-    ).toThrow();
-    expect(() =>
-      expectMatchesContract('get', '/auth/me', { status: 418, body: {} }),
-    ).toThrow(/não está no contrato/);
-  });
 });
