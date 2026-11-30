@@ -46,7 +46,7 @@ const limitPipe = new ParsePaginationPipe({
   max: PROJECT_PAGINATION.maxLimit,
 });
 
-// Todas as rotas de projetos exigem usuário autenticado.
+/** Todas as rotas de projetos exigem usuário autenticado. */
 @ApiTags('Projetos')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)

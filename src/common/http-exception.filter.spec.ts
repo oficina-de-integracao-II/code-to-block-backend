@@ -9,10 +9,9 @@ import { HttpExceptionFilter } from './http-exception.filter.js';
 
 describe('HttpExceptionFilter', () => {
   const filter = new HttpExceptionFilter();
-  // Erros 500 são registrados no log; aqui só interessa a resposta.
   vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
-  // Executa o filtro e devolve o status e o corpo enviados na resposta.
+  /** Executa o filtro e devolve o status e o corpo enviados na resposta. */
   const responder = (exception: unknown) => {
     const response = { status: vi.fn(), json: vi.fn() };
     response.status.mockReturnValue(response);

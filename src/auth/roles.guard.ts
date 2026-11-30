@@ -14,13 +14,16 @@ import type { JwtPayload } from './jwt-auth.guard.js';
 
 const ROLES_KEY = 'roles';
 
-// Perfis que podem acessar a rota. Ex.: @Roles('ADMIN')
+/** Perfis que podem acessar a rota. Ex.: `@Roles('ADMIN')`. */
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);
 
-// Uso: @UseGuards(JwtAuthGuard, RolesGuard) + @Roles(...). O JwtAuthGuard
-// precisa vir antes, pois é ele que preenche request.user. O perfil é lido do
-// banco a cada requisição: quem for rebaixado ou removido perde o acesso na
-// hora, sem esperar o token expirar.
+/**
+ * Use `@UseGuards(JwtAuthGuard, RolesGuard)` com `@Roles(...)`: o
+ * `JwtAuthGuard` vem antes porque preenche `request.user`. Rota sem `@Roles` só
+ * exige autenticação. O perfil é lido do banco a cada requisição, então quem
+ * for rebaixado ou removido perde o acesso na hora, sem esperar o token
+ * expirar.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
@@ -34,7 +37,6 @@ export class RolesGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    // Rota sem @Roles: basta estar autenticado.
     if (!roles?.length) {
       return true;
     }
@@ -43,7 +45,6 @@ export class RolesGuard implements CanActivate {
       .switchToHttp()
       .getRequest<Request & { user?: JwtPayload }>();
 
-    // Sem usuário: a rota não passou pelo JwtAuthGuard antes.
     if (!user) {
       throw new UnauthorizedException('Token ausente');
     }
@@ -53,7 +54,6 @@ export class RolesGuard implements CanActivate {
       select: { role: true },
     });
 
-    // Token ainda válido, mas a conta foi removida.
     if (!current) {
       throw new UnauthorizedException('Token inválido ou expirado');
     }

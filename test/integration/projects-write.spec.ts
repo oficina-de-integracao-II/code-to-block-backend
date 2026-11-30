@@ -30,7 +30,6 @@ describe('PUT e DELETE /projects/:id (integração)', () => {
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 
@@ -52,7 +51,6 @@ describe('PUT e DELETE /projects/:id (integração)', () => {
     }
   });
 
-  // Cria o usuário no banco e devolve o cabeçalho com um token dele.
   async function authAs(email: string) {
     const user = await prisma.user.create({ data: { nome: 'Ana', email } });
     const token = new JwtService({ secret: process.env.JWT_SECRET }).sign({
@@ -63,7 +61,10 @@ describe('PUT e DELETE /projects/:id (integração)', () => {
     return { user, header: `Bearer ${token}` };
   }
 
-  // Datas no passado, para a mudança do atualizadoEm não depender do relógio.
+  /**
+   * Usa datas no passado, para a mudança do `atualizadoEm` não depender do
+   * relógio.
+   */
   function createProject(usuarioId: number, nome = 'Meu robô') {
     return prisma.project.create({
       data: {
@@ -167,7 +168,6 @@ describe('PUT e DELETE /projects/:id (integração)', () => {
       const res = await put(projeto.id, bia.header).expect(404);
 
       expect(res.body).toEqual(notFound);
-      // Inclui o atualizadoEm: a tentativa não pode mexer em nada.
       await expect(findProject(projeto.id)).resolves.toEqual(projeto);
     });
 

@@ -6,7 +6,7 @@ describe('MaxBodyDepthPipe', () => {
   const pipe = new MaxBodyDepthPipe();
   const body = { type: 'body' } as const;
 
-  // Lista aninhada com `depth` níveis no total, contando o objeto de fora.
+  /** Lista aninhada com `depth` níveis no total, contando o objeto de fora. */
   const aninhado = (depth: number) => ({
     a: JSON.parse('['.repeat(depth - 1) + ']'.repeat(depth - 1)) as unknown,
   });

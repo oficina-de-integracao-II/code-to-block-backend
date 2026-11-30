@@ -35,7 +35,6 @@ describe('FunctionsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Por padrão, nenhuma outra função usa o mesmo type de bloco.
     prisma.functionCatalog.findFirst.mockResolvedValue(null);
     service = new FunctionsService(prisma as unknown as PrismaService);
   });
@@ -78,7 +77,6 @@ describe('FunctionsService', () => {
         parametros: true,
         blocoDefinicao: true,
       });
-      // Campos internos não fazem parte do contrato.
       expect(args.select).not.toHaveProperty('criadoPorId');
     });
 

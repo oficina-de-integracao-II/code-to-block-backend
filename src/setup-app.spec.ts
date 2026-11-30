@@ -16,7 +16,6 @@ class EchoDto {
   nome: string;
 }
 
-// Rotas só de teste para exercitar validação e erros inesperados.
 @Controller('test')
 class TestController {
   @Post('echo')

@@ -34,7 +34,6 @@ describe('CRUD administrativo de funções (integração)', () => {
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 
@@ -56,7 +55,6 @@ describe('CRUD administrativo de funções (integração)', () => {
     }
   });
 
-  // Cria o usuário no banco e devolve o cabeçalho com um token dele.
   async function authAs(role: Role) {
     const user = await prisma.user.create({
       data: { nome: role, email: `${role.toLowerCase()}@example.com`, role },

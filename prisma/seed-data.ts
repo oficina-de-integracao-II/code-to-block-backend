@@ -88,9 +88,11 @@ export const predefinedFunctions = [
   },
 ];
 
-// Só cria o que falta e não desfaz o que o admin alterou. Pula a função
-// quando o nome ou o type do bloco já estão em uso: se o admin renomeou
-// Andar para Correr mantendo o type, recriar Andar repetiria o type.
+/**
+ * Só cria o que falta e não desfaz o que o admin alterou. Pula a função quando
+ * o nome ou o type do bloco já estão em uso: se o admin renomeou Andar para
+ * Correr mantendo o type, recriar Andar repetiria o type.
+ */
 export async function seedFunctionCatalog(prisma: PrismaClient) {
   for (const fn of predefinedFunctions) {
     const existing = await prisma.functionCatalog.findFirst({

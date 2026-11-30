@@ -7,11 +7,13 @@ import { HttpExceptionFilter } from './common/http-exception.filter.js';
 import { MaxBodyDepthPipe } from './common/max-body-depth.pipe.js';
 import { shallowTransformer } from './common/shallow-transformer.js';
 
-// Usado pelo main.ts e pelos testes, para ambos rodarem a mesma configuração.
+/**
+ * Configuração HTTP usada pelo `main.ts` e pelos testes, para ambos rodarem
+ * igual: cabeçalhos de segurança, CORS, validação, erros e Swagger.
+ */
 export function setupApp(app: INestApplication) {
   const config = app.get(ConfigService<Env, true>);
 
-  // Cabeçalhos de segurança (CSP, nosniff, HSTS...) e remove o X-Powered-By.
   app.use(helmet());
   app.enableCors({ origin: config.get('CORS_ORIGIN', { infer: true }) });
   app.useGlobalPipes(

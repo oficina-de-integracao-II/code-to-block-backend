@@ -1,6 +1,5 @@
 import { defineConfig } from 'prisma/config';
 
-// Prisma 7 não lê o .env sozinho; no CI as variáveis vêm do ambiente.
 try {
   process.loadEnvFile();
 } catch {}

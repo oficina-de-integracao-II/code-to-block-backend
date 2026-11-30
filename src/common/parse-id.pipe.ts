@@ -4,11 +4,13 @@ import {
   type PipeTransform,
 } from '@nestjs/common';
 
-// Maior valor de uma coluna INTEGER do Postgres. Acima disso o Prisma falha
-// com erro interno em vez de simplesmente não encontrar o registro.
+/**
+ * Maior valor de uma coluna INTEGER do Postgres. Acima disso o Prisma falha com
+ * erro interno em vez de não encontrar o registro.
+ */
 const MAX_ID = 2_147_483_647;
 
-// Valida o parâmetro de rota `:id` conforme o contrato (inteiro >= 1).
+/** Valida o parâmetro de rota `:id` conforme o contrato (inteiro >= 1). */
 @Injectable()
 export class ParseIdPipe implements PipeTransform<string, number> {
   transform(value: string): number {

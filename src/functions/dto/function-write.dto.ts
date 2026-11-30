@@ -13,10 +13,12 @@ import {
 } from '../block-definition.schema.js';
 import { RESERVED_NAMES } from '../reserved-names.js';
 
-// Corpo do POST e do PUT /functions (o PUT substitui a função inteira).
+/** Corpo do POST e do PUT /functions (o PUT substitui a função inteira). */
 export class FunctionWriteDto {
-  // O nome é o que o usuário digita no editor (ex.: `Andar();`), então
-  // precisa ser um identificador válido em C/C++ e não pode ser reservado.
+  /**
+   * É o que o usuário digita no editor (ex.: `Andar();`), então precisa ser um
+   * identificador válido em C/C++ e não reservado.
+   */
   @IsString()
   @Matches(/^[A-Za-z_][A-Za-z0-9_]*$/, {
     message:
@@ -38,12 +40,14 @@ export class FunctionWriteDto {
   @NoNullChar()
   codigoArduino!: string;
 
-  // O `type` também não pode se repetir no catálogo (verificado no service).
+  /**
+   * O `type` também não pode se repetir no catálogo (verificado no service).
+   */
   @IsBlockDefinition()
   @NoNullChar()
   blocoDefinicao!: BlockDefinition;
 
-  // Qualquer JSON; ausente ou null limpa o campo.
+  /** Qualquer JSON; ausente ou null limpa o campo. */
   @IsOptional()
   @NoNullChar()
   parametros?: Prisma.InputJsonValue | null;
