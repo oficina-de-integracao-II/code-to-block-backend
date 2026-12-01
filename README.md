@@ -1,319 +1,228 @@
 # Code to Block — Backend
 
-API REST responsável pela autenticação de usuários (local e Google OAuth), pelo catálogo de funções pré-definidas do Arduino (com seu código-fonte e a definição do bloco visual correspondente) e pela persistência dos projetos dos usuários.
+API REST do Code to Block: autentica usuários (local e Google), serve o catálogo de funções do Arduino, com o código-fonte e o bloco visual de cada uma, e guarda os projetos dos usuários.
 
-> **Importante:** este backend não compila nem executa código Arduino. Ele apenas armazena e serve os dados que o frontend usa para renderizar a visualização em blocos (Blockly).
-
----
+> Este backend **não compila nem executa** código Arduino. Ele armazena e serve os dados que o frontend usa para montar a visualização em blocos (Blockly).
 
 ## Sumário
-- [Requisitos Funcionais](#requisitos-funcionais)
-- [Arquitetura](#arquitetura)
-- [Modelo de Dados](#modelo-de-dados)
+
 - [Tecnologias](#tecnologias)
-- [Estrutura de Pastas](#estrutura-de-pastas)
-- [Configuração do Ambiente](#configuração-do-ambiente)
-- [Endpoints da API](#endpoints-da-api-visão-geral)
-- [Estratégia de Testes](#estratégia-de-testes)
-- [Cronograma](#cronograma-fase-de-planejamento)
-
----
-
-## Requisitos Funcionais
-
-Disponíveis no documento: [Requisitos Funcionais](https://github.com/oficina-de-integracao-II/code-to-block-backend/blob/914f112bb02363edcdb1277af5652e3afdf38e36/REQUISITOS.md)
-
----
-
-## Arquitetura
-
-```
-┌───────────────────────────┐
-│  Frontend (repositório     │
-│  separado) — SPA           │
-└────────────┬───────────────┘
-             │ HTTPS/REST (JSON)
-             ▼
-┌───────────────────────────────────────────────────────┐
-│                      BACKEND (API REST)                  │
-│                                                             │
-│  ┌────────────┐   ┌─────────────────┐   ┌──────────────┐ │
-│  │ Auth Module │   │ Functions       │   │ Projects     │ │
-│  │ (local +    │   │ Catalog Module  │   │ Module       │ │
-│  │ Google OAuth│   │ (CRUD funções)  │   │ (CRUD        │ │
-│  │ + JWT)      │   │                 │   │ projetos)    │ │
-│  └──────┬──────┘   └────────┬────────┘   └──────┬───────┘ │
-│         └───────────────────┼────────────────────┘        │
-│                              ▼                              │
-│                    Camada de Persistência (ORM)             │
-└──────────────────────────┬──────────────────────────────┘
-                            ▼
-                  ┌───────────────────┐
-                  │   PostgreSQL       │
-                  │ users | functions_ │
-                  │ catalog | projects │
-                  └───────────────────┘
-
-        Serviço externo: Google OAuth 2.0 (Identity Platform)
-```
-
-**Decisões-chave:**
-
-1. **Monólito modular**  (Auth / Catálogo / Projetos como módulos separados dentro da mesma aplicação), evitando complexidade desnecessária de microsserviços para o escopo do projeto, mas mantendo fronteiras claras entre responsabilidades para facilitar testes isolados e uma eventual separação futura.
-
-2. **Catálogo de funções como dado, não código hardcoded.** Cada função é um registro no banco: `{ nome, parametros, codigo_arduino, bloco_definicao (JSON compatível com Blockly), descricao }`. O backend não interpreta nem valida logicamente o código Arduino — apenas armazena e serve.
-
-3. **Autenticação híbrida:** cadastro local (e-mail/senha com hash bcrypt) e login via Google OAuth 2.0 (validação do token do Google no backend, criação/associação automática de usuário). Ambos os fluxos emitem o mesmo tipo de token de sessão (JWT) para o restante da API.
-
-4. **Sem execução/compilação de código.** Não há sandbox, container de compilação ou qualquer execução de código do usuário — isso reduz drasticamente a superfície de segurança do backend.
-
----
-
-## Modelo de Dados (visão inicial)
-
-```
-users
-├── id (PK)
-├── nome
-├── email (unique)
-├── senha_hash (nullable — null se login exclusivo via Google)
-├── google_id (nullable, unique)
-├── role (USER | ADMIN, padrão USER)
-├── criado_em
-
-functions_catalog
-├── id (PK)
-├── nome (unique, ex.: "Andar")
-├── parametros (JSON, opcional)
-├── codigo_arduino (text)
-├── bloco_definicao (JSON — spec do bloco Blockly)
-├── descricao (text)
-├── criado_por (FK users, nullable — se cadastro via admin; SET NULL ao remover o usuário)
-
-projects
-├── id (PK)
-├── usuario_id (FK users, ON DELETE CASCADE)
-├── nome
-├── codigo_fonte (text — código digitado pelo usuário)
-├── estado_blocos (JSON — snapshot do estado dos blocos renderizados)
-├── criado_em
-├── atualizado_em
-```
-
----
+- [Configuração do ambiente](#configuração-do-ambiente)
+- [Variáveis de ambiente](#variáveis-de-ambiente)
+- [Scripts](#scripts)
+- [Testes](#testes)
+- [API](#api)
+- [Segurança](#segurança)
+- [Estrutura de pastas](#estrutura-de-pastas)
+- [Convenções](#convenções)
+- [Documentação](#documentação)
 
 ## Tecnologias
 
-| Item | Escolha |
+| Área | Escolha |
 |---|---|
-| Runtime | Node.js 20+ |
-| Framework | NestJS (estrutura modular, DI nativa, facilita testes) |
-| Linguagem | TypeScript |
-| ORM | Prisma |
-| Banco de dados | PostgreSQL |
-| Autenticação | JWT (`@nestjs/jwt`) + bcrypt; login local validado direto no `AuthService`; Google: ID token validado com `google-auth-library` (`src/auth/google-verifier.ts`) |
-| Validação de dados | class-validator / Zod |
-| Testes unitários | Vitest |
-| Testes de integração | Vitest + Supertest |
-| Banco de testes | Testcontainers (PostgreSQL em container efêmero) |
-| Lint/Format | oxlint + Prettier |
-| Containerização | Docker + Docker Compose (banco local) |
-| CI | GitHub Actions |
+| Aplicação | Node.js 22, NestJS 12, TypeScript |
+| Banco de dados | PostgreSQL 16 com Prisma 7 |
+| Autenticação | JWT, bcrypt e Google Identity Services |
+| Validação | class-validator e Zod (variáveis de ambiente e bloco Blockly) |
+| Testes | Vitest, Supertest, Testcontainers e Ajv |
+| Qualidade | oxlint, Prettier, Spectral e GitHub Actions |
 
----
-
-## Estrutura de Pastas
-
-```
-backend/
-├── src/
-│   ├── auth/
-│   │   ├── auth.module.ts
-│   │   ├── auth.controller.ts
-│   │   ├── auth.service.ts
-│   │   └── dto/
-│   ├── functions/
-│   │   ├── functions.module.ts
-│   │   ├── functions.controller.ts
-│   │   ├── functions.service.ts
-│   │   └── dto/
-│   ├── projects/
-│   │   ├── projects.module.ts
-│   │   ├── projects.controller.ts
-│   │   ├── projects.service.ts
-│   │   └── dto/
-│   ├── prisma/
-│   │   └── prisma.service.ts   # schema e migrations ficam em prisma/ na raiz
-│   ├── common/                   # guards, interceptors, filters
-│   ├── app.module.ts
-│   └── main.ts
-├── test/
-│   ├── unit/
-│   ├── integration/
-│   └── e2e/                       # testes de fluxo de API completo
-├── prisma/
-│   ├── schema.prisma
-│   └── migrations/
-├── .env.example
-├── docker-compose.yml
-├── package.json
-└── README.md
-```
-
----
-
-## Configuração do Ambiente
+## Configuração do ambiente
 
 ### Pré-requisitos
-- Node.js 20+
-- Docker e Docker Compose (para banco local)
-- Client ID OAuth 2.0 do Google Console (o mesmo usado pelo frontend; não precisa de Client Secret)
+
+- Node.js **22.22.3 ou mais novo** da linha 22 (com [nvm](https://github.com/nvm-sh/nvm): `nvm install` na pasta do projeto, que lê o `.nvmrc`)
+- Docker com Docker Compose, para o banco local e os testes de integração
+- Client ID OAuth 2.0 do Google, apenas para o login com Google (o mesmo do frontend; não precisa de Client Secret)
 
 ### Passos
 
 ```bash
-# 1. Clonar o repositório
 git clone https://github.com/oficina-de-integracao-II/code-to-block-backend.git
 cd code-to-block-backend
 
-# 2. Instalar dependências
-npm install   # também gera o Prisma Client (postinstall)
-
-# 3. Subir banco de dados local
-docker-compose up -d
-
-# 4. Configurar variáveis de ambiente
-cp .env.example .env
-# Editar .env com os valores necessários (ver abaixo)
-
-# 5. Rodar migrations
-npx prisma migrate dev
-
-# 6. (Opcional) Popular catálogo de funções inicial (a partir de BE-15)
-npx prisma db seed
-
-# 7. Rodar em modo desenvolvimento
+npm ci                       # instala e gera o Prisma Client
+cp .env.example .env         # depois, preencha o JWT_SECRET
+docker compose up -d --wait  # PostgreSQL local
+npx prisma migrate deploy    # cria as tabelas
+npx prisma db seed           # opcional: funções iniciais do catálogo
 npm run start:dev
-
-# 8. Rodar testes
-npm run test              # unitários (Vitest)
-npm run test:cov          # com cobertura
-npm run test:integration  # integração (usa TEST_DATABASE_URL ou Testcontainers)
-
-# 9. Lint e formatação
-npm run lint
-npm run format
 ```
 
-### Variáveis de ambiente (`.env.example`)
-```
-# Postgres (usado pelo docker-compose.yml)
-POSTGRES_USER=user
-POSTGRES_PASSWORD=password
-POSTGRES_DB=arduino_blocks
-POSTGRES_PORT=5432
+A API sobe em `http://localhost:3000`. Confira em `/health` e explore em `/docs`.
 
-# Aplicação
-DATABASE_URL=postgresql://user:password@localhost:5432/arduino_blocks
-JWT_SECRET=
-# Número + unidade (s, m, h, d), ex.: 15m, 12h, 1d
-JWT_EXPIRES_IN=1d
-GOOGLE_CLIENT_ID=
-PORT=3000
-# Origens liberadas no CORS, separadas por vírgula
-CORS_ORIGIN=http://localhost:5173
+Para gerar um `JWT_SECRET`:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-As variáveis são validadas na inicialização (Zod, em `src/common/env.schema.ts`): a aplicação falha com uma mensagem clara caso `DATABASE_URL` ou `JWT_SECRET` estejam ausentes. O login com Google usa só `GOOGLE_CLIENT_ID` (audiência do ID token); sem ele, `POST /auth/google` responde 500 em vez de aceitar token de qualquer app.
+O seed cria `Andar`, `ParaFrente`, `ParaTras`, `VireEsquerda`, `VireDireita` e `Pare`. Ele só cria o que falta e não desfaz alterações do administrador. Uma função inicial removida volta ao rodar de novo, a menos que outra já use o mesmo nome ou `type` de bloco.
 
-Os testes de integração usam `TEST_DATABASE_URL` quando definida. No CI, ela aponta para
-um serviço PostgreSQL efêmero do GitHub Actions; localmente, na ausência dessa variável,
-os testes sobem um PostgreSQL via Testcontainers.
+Ao alterar o `schema.prisma`, crie a migration com `npx prisma migrate dev` e rode `npx prisma generate`.
 
-### `docker-compose.yml`
-```yaml
-services:
-  db:
-    image: postgres:16
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
-      POSTGRES_DB: ${POSTGRES_DB:-arduino_blocks}
-    ports:
-      - '${POSTGRES_PORT:-5432}:5432'
-    volumes:
-      - db_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-user}']
-      interval: 5s
-      timeout: 5s
-      retries: 5
+Não há rota para promover um usuário a administrador. Faça isso no banco, com `npx prisma studio` ou:
 
-volumes:
-  db_data:
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'voce@example.com';
 ```
 
----
+## Variáveis de ambiente
 
-## Endpoints da API (visão geral)
+Copie o [`.env.example`](.env.example). A aplicação valida as variáveis dela na inicialização ([`env.schema.ts`](src/common/env.schema.ts)) e não sobe se alguma for inválida.
 
-Documentação interativa (Swagger): `http://localhost:3000/docs`. Erros sempre no formato `{ statusCode, message, error }`.
+### Aplicação
 
-Rotas protegidas: `@UseGuards(JwtAuthGuard)` + `@CurrentUser()` (em `src/auth/jwt-auth.guard.ts`), com o cabeçalho `Authorization: Bearer <accessToken>`.
-
-| Método | Rota | Descrição | RF |
+| Variável | Obrigatória | Padrão | Descrição |
 |---|---|---|---|
-| GET | `/health` | Verifica se a API está no ar | — |
-| POST | `/auth/register` | Cadastro local de usuário | RF01 |
-| POST | `/auth/login` | Login local (e-mail/senha) | RF01, RF03 |
-| GET | `/auth/me` | Usuário autenticado (Bearer token) | RF03, RF05 |
-| POST | `/auth/google` | Login com ID token do Google Identity Services; cria ou vincula a conta e emite JWT | RF02, RF03 |
-| POST | `/auth/logout` | Invalida sessão/token (se aplicável) | RF04 |
-| GET | `/functions` | Lista todas as funções do catálogo | RF06 |
-| GET | `/functions/:id` | Detalhe de uma função (código + descrição + bloco) | RF07, RF08 |
-| POST | `/functions` | Cria nova função (admin) | RF21 |
-| PUT | `/functions/:id` | Atualiza função (admin) | RF21 |
-| DELETE | `/functions/:id` | Remove função (admin) | RF21 |
-| POST | `/projects` | Cria/salva um projeto | RF05, RF18 |
-| GET | `/projects` | Lista projetos do usuário autenticado | RF05, RF19 |
-| GET | `/projects/:id` | Recupera um projeto específico | RF19 |
-| PUT | `/projects/:id` | Atualiza um projeto existente | RF18 |
-| DELETE | `/projects/:id` | Remove um projeto | — |
+| `DATABASE_URL` | sim | — | Conexão com o PostgreSQL |
+| `JWT_SECRET` | sim | — | Chave que assina os tokens |
+| `JWT_EXPIRES_IN` | não | `1d` | Validade do token: número + unidade (`s`, `m`, `h`, `d`) |
+| `GOOGLE_CLIENT_ID` | para o login Google | — | Audiência do ID token; sem ela, `POST /auth/google` responde 500 |
+| `PORT` | não | `3000` | Porta HTTP |
+| `CORS_ORIGIN` | não | `http://localhost:5173` | Origens liberadas, separadas por vírgula |
 
----
+### Banco local e testes
 
-## Estratégia de Testes
-
-| Tipo | Escopo | Ferramenta |
+| Variável | Padrão | Descrição |
 |---|---|---|
-| Unitário | Regras de negócio dos services (Auth, Functions, Projects) com mocks de repositório | Vitest |
-| Integração | Endpoints reais da API contra banco de teste efêmero | Vitest + Supertest + Testcontainers |
-| Auth/OAuth | Fluxo Google mockado (stub do provedor, sem chamadas reais em CI) | Vitest (verificador do Google substituído por stub) |
-| Contrato | Validação de payloads de entrada/saída (DTOs) | class-validator + testes de schema |
+| `POSTGRES_USER` | `user` | Usuário do banco criado pelo Docker Compose |
+| `POSTGRES_PASSWORD` | `password` | Senha desse usuário |
+| `POSTGRES_DB` | `arduino_blocks` | Nome do banco |
+| `POSTGRES_PORT` | `5432` | Porta publicada no computador |
+| `TEST_DATABASE_URL` | — | Banco **descartável** dos testes de integração; sem ela, o Testcontainers cria um |
 
-**Meta de cobertura:** 70–80% nos módulos `auth/` e `functions/`, por concentrarem regras de negócio e segurança mais sensíveis.
+> Os testes de integração apagam dados do banco de `TEST_DATABASE_URL`. Nunca aponte para um banco que você queira preservar.
 
-**Pipeline de CI (GitHub Actions):**
-```
-lint → build → testes unitários → subir banco de teste (Testcontainers/serviço Postgres do CI)
-→ testes de integração
-```
+Se mudar as variáveis `POSTGRES_*`, ajuste também a `DATABASE_URL`.
 
-### Onde colocar cada tipo de teste
+## Scripts
 
-- **Unitário:** arquivo `*.spec.ts` ao lado do código testado (ex.: `src/auth/auth.service.ts` → `src/auth/auth.service.spec.ts`). Roda com `npm run test` / `npm run test:cov`, sem Docker. Mocke dependências externas (repositórios Prisma, serviços HTTP, verificador do Google) com `vi.fn()`/`vi.mock()` do Vitest ou providers fake no `Test.createTestingModule`, para o teste não depender de rede ou banco.
-- **Integração:** arquivo `*.spec.ts` em `test/integration/`. Roda com `npm run test:integration`, que sobe um PostgreSQL efêmero via Testcontainers e aplica as migrations do Prisma (ver `test/integration/setup.ts`). Use `getTestDatabase()` para obter o `PrismaClient` conectado ao container e `cleanDatabase()` no `afterEach` para limpar as tabelas entre testes do mesmo arquivo. Para testar endpoints HTTP reais, suba a aplicação Nest com `Test.createTestingModule` + `setupApp()` e bata nela com `supertest` (veja `test/integration/health.spec.ts`).
-- **Contrato/DTO:** valide payloads de entrada/saída com `class-validator` nos próprios testes unitários do controller, sem precisar de banco.
-
-**Meta de cobertura:** o `vitest.config.ts` aplica um limite mínimo de 70% (statements, branches, functions, lines) para os módulos `src/auth/**` e `src/functions/**`, validado em `npm run test:cov` e no CI.
-
----
-
-## Cronograma
-
-| Sprint | Entregas do Backend |
+| Comando | O que faz |
 |---|---|
-| 0 | Setup do projeto (NestJS + TS), README, modelagem inicial do banco (schema Prisma) |
-| 1 | Módulo de Auth (cadastro local + JWT); configuração Docker Compose; migrations iniciais + Integração Google OAuth |
-| 2 | Módulo de Functions Catalog (CRUD + seed de funções pré-definidas); testes unitários + Módulo de Projects (CRUD); testes de integração com Testcontainers; documentação da API (Swagger/OpenAPI); revisão final |
+| `npm run start:dev` | Sobe a API e recarrega a cada mudança |
+| `npm run start:debug` | Igual ao anterior, com o depurador |
+| `npm run start` | Sobe a API uma vez |
+| `npm run build` | Compila para `dist/` |
+| `npm run start:prod` | Executa o build (o `openapi.yaml` precisa estar na raiz) |
+| `npm run lint` | Lint com checagem de tipos em `src/`, `test/` e `prisma/` |
+| `npm run lint:openapi` | Valida o contrato e os exemplos; avisos também falham |
+| `npm run typecheck` | Checagem de tipos do projeto inteiro |
+| `npm run format` | Formata o código TypeScript |
+| `npm run format:check` | Confere a formatação sem alterar arquivos |
+| `npm test` | Testes unitários |
+| `npm run test:watch` | Testes unitários em modo contínuo |
+| `npm run test:cov` | Testes unitários com cobertura |
+| `npm run test:integration` | Testes de integração |
+
+## Testes
+
+### Estratégia
+
+| Tipo | Onde | O que cobre |
+|---|---|---|
+| Unitário | `src/**/*.spec.ts`, ao lado do código | Services, controllers, guards, pipes e DTOs, sem banco nem rede |
+| Integração | `test/integration/` | Rotas HTTP contra um PostgreSQL real, com as migrations aplicadas |
+| Fluxo completo | `test/integration/full-flow.spec.ts` | Cadastro → login → catálogo → criar e carregar projeto → logout → token recusado |
+| Contrato | `src/openapi.spec.ts` e `test/integration/openapi-contract.ts` | Rotas, autenticação e limites iguais ao `openapi.yaml`; respostas validadas com Ajv |
+
+O Google nunca é chamado nos testes: o verificador ou a biblioteca são substituídos.
+
+### Como escrever
+
+- **Unitário:** troque dependências externas por `vi.fn()` ou por providers falsos no `Test.createTestingModule`.
+- **Integração:** use `getTestDatabase()` e `cleanDatabase()` de [`setup.ts`](test/integration/setup.ts). Defina `DATABASE_URL` e só então importe o `AppModule` dinamicamente. Configure a aplicação com `setupApp()`.
+- **Contrato:** em rotas novas, documente no `openapi.yaml` e valide as respostas com `expectMatchesContract(método, rota, res)`.
+
+### Cobertura
+
+`npm run test:cov` mede todo o `src/`, inclusive arquivos que nenhum teste importa (ficam de fora os testes, o código gerado e o `main.ts`). A cobertura considera só os testes unitários e falha abaixo destes mínimos de statements, branches, funções e linhas:
+
+| Escopo | Mínimo |
+|---|---|
+| `src/auth/`, `src/functions/` e `src/projects/` | 70% |
+| Projeto inteiro | 90% |
+
+O relatório HTML fica em `coverage/index.html`. No CI, a tabela por módulo aparece no resumo da execução, e o relatório completo é anexado como o artefato `coverage-report`.
+
+### Integração contínua
+
+O [workflow](.github/workflows/ci.yml) roda em PRs e pushes para `develop` e `main`:
+
+```
+npm ci → contrato OpenAPI → formatação → lint → tipos → build
+→ unitários com cobertura → integração (PostgreSQL do GitHub Actions)
+```
+
+## API
+
+O contrato é o [`openapi.yaml`](openapi.yaml), servido como Swagger em `http://localhost:3000/docs`, com campos, limites, erros e exemplos. Rotas protegidas usam `Authorization: Bearer <accessToken>`, e todo erro segue o formato `{ statusCode, message, error }`.
+
+| Método | Rota | Descrição | Acesso | RF |
+|---|---|---|---|---|
+| GET | `/health` | Verifica se a API está no ar | público | — |
+| POST | `/auth/register` | Cadastro com e-mail e senha | público | RF01 |
+| POST | `/auth/login` | Login com e-mail e senha | público | RF03 |
+| POST | `/auth/google` | Login com ID token do Google | público | RF02 |
+| GET | `/auth/me` | Usuário autenticado | autenticado | RF03 |
+| POST | `/auth/logout` | Revoga o token atual | autenticado | RF04 |
+| GET | `/functions` | Lista o catálogo | autenticado | RF06 |
+| GET | `/functions/:id` | Detalha uma função | autenticado | RF07, RF08 |
+| POST | `/functions` | Cria uma função | ADMIN | RF19 |
+| PUT | `/functions/:id` | Substitui uma função | ADMIN | RF19 |
+| DELETE | `/functions/:id` | Remove uma função | ADMIN | RF19 |
+| POST | `/projects` | Cria um projeto | autenticado | RF05, RF17 |
+| GET | `/projects` | Lista os seus projetos, com paginação | autenticado | RF05, RF18 |
+| GET | `/projects/:id` | Carrega um projeto seu | dono | RF05, RF18 |
+| PUT | `/projects/:id` | Atualiza um projeto seu | dono | RF05, RF17 |
+| DELETE | `/projects/:id` | Remove um projeto seu | dono | — |
+
+A coluna RF segue a numeração do [`REQUISITOS.md`](REQUISITOS.md), a fonte oficial dos requisitos.
+
+Para proteger uma rota nova, use `@UseGuards(JwtAuthGuard)` com `@CurrentUser()`. Para restringir por perfil, use `@UseGuards(JwtAuthGuard, RolesGuard)` com `@Roles('ADMIN')`.
+
+## Segurança
+
+- **Cabeçalhos:** Helmet em todas as respostas, sem `X-Powered-By`.
+- **CORS:** só as origens de `CORS_ORIGIN`.
+- **Limite de tentativas em `/auth/*`:** 100 requisições por minuto por IP em cada rota e, em login e cadastro, 5 por minuto por IP + e-mail, para alunos na mesma rede não se bloquearem. Acima disso, 429.
+- **Logs:** o [`SafeLogger`](src/common/safe-logger.ts) mascara senha, hash bcrypt, JWT e `Bearer`.
+- **Entrada:** campos desconhecidos são recusados, há limite de profundidade e o caractere nulo é rejeitado nos textos livres de funções e projetos. O NestJS remove as chaves `__proto__`, `constructor` e `prototype` do corpo.
+- **Projetos:** quem não é o dono recebe o mesmo 404 de um projeto inexistente.
+
+## Estrutura de pastas
+
+```
+.
+├── .github/             # workflow do CI e script do resumo de cobertura
+├── docs/                # arquitetura
+├── prisma/              # schema, migrations e seed
+├── src/
+│   ├── auth/            # cadastro, login, Google, logout e guards
+│   ├── common/          # ambiente, filtro de erros, pipes, validadores e logger
+│   ├── functions/       # catálogo de funções
+│   ├── prisma/          # PrismaService
+│   ├── projects/        # projetos dos usuários
+│   ├── app.module.ts
+│   ├── health.controller.ts
+│   ├── setup-app.ts     # configuração HTTP compartilhada com os testes
+│   └── main.ts
+├── test/integration/    # testes de integração e fluxo completo
+├── docker-compose.yml   # PostgreSQL local
+└── openapi.yaml         # contrato da API
+```
+
+O Prisma Client é gerado em `src/generated/` e não é versionado.
+
+## Convenções
+
+- **Comentários:** em TypeScript, só JSDoc (`/** */`), acima da declaração e apenas quando explicar algo que o código não mostra. Sem comentários no meio do código; diretivas de ferramentas, como `prettier-ignore`, são exceção.
+- **Contrato:** mudou uma rota, um campo ou um erro, atualize o `openapi.yaml` no mesmo PR.
+- **PRs:** partem da `develop`, com título `[ID] descrição` e referência à issue. O CI precisa passar.
+
+## Documentação
+
+- [Arquitetura](docs/arquitetura.md): componentes, fluxo de requisição, modelo de dados e decisões
+- [Contrato da API](openapi.yaml)
+- [Requisitos funcionais](REQUISITOS.md)

@@ -10,7 +10,6 @@ import {
   teardownTestDatabase,
 } from './setup.js';
 
-// Stub do Google: nenhuma chamada real à rede nos testes.
 const perfis: Record<string, GoogleProfile> = {
   'token-ana': { googleId: 'g-ana', email: 'ana@gmail.com', nome: 'Ana' },
   'token-bia': { googleId: 'g-bia', email: 'bia@gmail.com', nome: 'Bia' },
@@ -32,7 +31,6 @@ describe('POST /auth/google (integração)', () => {
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
     const { GOOGLE_VERIFIER } =
@@ -87,7 +85,6 @@ describe('POST /auth/google (integração)', () => {
   });
 
   it('vincula a conta local com o mesmo e-mail e invalida a senha não confirmada', async () => {
-    // Senha criada por quem cadastrou o e-mail antes do dono (sem confirmação).
     const local = await prisma.user.create({
       data: {
         nome: 'Bia',

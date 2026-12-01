@@ -19,10 +19,8 @@ describe('POST /auth/login (integração)', () => {
     const db = await getTestDatabase();
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
-    // Diferente do padrão (1d) para provar que a expiração vem da configuração.
     vi.stubEnv('JWT_EXPIRES_IN', '2h');
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 

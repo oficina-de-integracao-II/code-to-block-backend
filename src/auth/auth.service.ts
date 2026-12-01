@@ -6,14 +6,18 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import type { User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import { GOOGLE_VERIFIER, type GoogleVerifier } from './google-verifier.js';
+import { TokenDenylistService } from './token-denylist.service.js';
 
-// Hash fictício (custo 12): comparado quando o e-mail não existe, para o
-// tempo de resposta não revelar se a conta existe.
+/**
+ * Hash fictício (custo 12), comparado quando o e-mail não existe para o tempo
+ * de resposta não revelar se a conta existe.
+ */
 const HASH_FICTICIO =
   '$2b$12$ghDE7UBmoOMWD5H.iQcS9eyHNB8w/m.Mf6nEJlB3pjX2661wZ.ytK';
 
@@ -22,13 +26,16 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly denylist: TokenDenylistService,
     @Inject(GOOGLE_VERIFIER) private readonly verifyGoogle: GoogleVerifier,
   ) {}
 
-  // Mesma resposta para login local, login Google e cadastro.
   private async buildAuthResponse(user: User) {
     return {
-      accessToken: await this.jwt.signAsync({ sub: user.id, role: user.role }),
+      accessToken: await this.jwt.signAsync(
+        { sub: user.id, role: user.role },
+        { jwtid: randomUUID() },
+      ),
       user: {
         id: user.id,
         nome: user.nome,
@@ -38,6 +45,14 @@ export class AuthService {
     };
   }
 
+  async logout(jti: string, exp: number) {
+    await this.denylist.revoke(jti, new Date(exp * 1000));
+  }
+
+  /**
+   * Conta só com Google (sem senha) recebe o mesmo erro genérico de senha
+   * errada.
+   */
   async login({ email, senha }: LoginDto) {
     const user = await this.prisma.user.findUnique({ where: { email } });
     const senhaValida = await bcrypt.compare(
@@ -45,7 +60,6 @@ export class AuthService {
       user?.senhaHash ?? HASH_FICTICIO,
     );
 
-    // Conta só com Google (sem senha) cai no mesmo erro genérico.
     if (!user?.senhaHash || !senhaValida) {
       throw new UnauthorizedException('Credenciais inválidas');
     }
@@ -53,16 +67,19 @@ export class AuthService {
     return this.buildAuthResponse(user);
   }
 
+  /**
+   * Busca pelo `googleId` primeiro, pois o e-mail da conta Google pode mudar.
+   * Ao vincular pelo e-mail, a senha é descartada: o cadastro local não
+   * confirma e-mail, então ela pode ter sido criada por outra pessoa, e o
+   * Google provou quem é o dono.
+   */
   async loginWithGoogle(idToken: string) {
     const { googleId, email, nome } = await this.verifyGoogle(idToken);
 
-    // Busca pelo googleId primeiro: o e-mail da conta Google pode mudar.
     const user =
       (await this.prisma.user.findUnique({ where: { googleId } })) ??
       (await this.prisma.user.upsert({
         where: { email },
-        // O cadastro local não confirma e-mail: a senha pode ter sido criada
-        // por outra pessoa. O Google provou o dono, então ela é descartada.
         update: { googleId, senhaHash: null },
         create: { email, nome, googleId },
       }));
@@ -76,7 +93,6 @@ export class AuthService {
       select: { id: true, nome: true, email: true, role: true },
     });
 
-    // Token ainda válido, mas a conta foi removida.
     if (!user) {
       throw new UnauthorizedException('Token inválido ou expirado');
     }

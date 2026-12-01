@@ -12,7 +12,6 @@ describe('GET /health (integração com banco real)', () => {
     process.env.DATABASE_URL = url;
     process.env.JWT_SECRET ??= 'integration-test-secret';
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 

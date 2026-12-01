@@ -8,15 +8,22 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import type { Role } from '../generated/prisma/client.js';
+import { TokenDenylistService } from './token-denylist.service.js';
 
-export type JwtPayload = { sub: number; role: Role };
+export type JwtPayload = { sub: number; role: Role; jti: string; exp: number };
 
 type AuthenticatedRequest = Request & { user?: JwtPayload };
 
-// Uso: @UseGuards(JwtAuthGuard) na rota; o payload fica em request.user.
+/**
+ * Exige um Bearer token válido e não revogado; o payload fica em
+ * `request.user`.
+ */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private readonly jwt: JwtService) {}
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly denylist: TokenDenylistService,
+  ) {}
 
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
@@ -26,17 +33,27 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Token ausente');
     }
 
+    let payload: JwtPayload;
+
     try {
-      request.user = await this.jwt.verifyAsync<JwtPayload>(token);
+      payload = await this.jwt.verifyAsync<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException('Token inválido ou expirado');
     }
+
+    this.denylist.purgeExpired();
+
+    if (payload.jti && (await this.denylist.isRevoked(payload.jti))) {
+      throw new UnauthorizedException('Token inválido ou expirado');
+    }
+
+    request.user = payload;
 
     return true;
   }
 }
 
-// Injeta o payload do token validado pelo JwtAuthGuard.
+/** Injeta o payload do token validado pelo `JwtAuthGuard`. */
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext) =>
     context.switchToHttp().getRequest<AuthenticatedRequest>().user,
