@@ -9,13 +9,10 @@ describe('Limite de tentativas em /auth (integração)', () => {
   const tentarLogin = (email: string) =>
     http().post('/auth/login').send({ email, senha: 'senha-errada' });
 
-  // App nova a cada teste: os contadores ficam em memória, então nenhum
-  // cenário herda tentativas de outro.
   beforeEach(async () => {
     const { url } = await getTestDatabase();
     process.env.DATABASE_URL = url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 
@@ -55,7 +52,6 @@ describe('Limite de tentativas em /auth (integração)', () => {
   });
 
   it('retorna 429 após 5 tentativas de cadastro com o mesmo e-mail', async () => {
-    // Sem `senha`: o guard conta antes do ValidationPipe (400, sem bcrypt).
     const tentarCadastro = () =>
       http().post('/auth/register').send({ email: 'novo@example.com' });
     for (let i = 0; i < 5; i++) {

@@ -12,18 +12,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  ApiBadRequestResponse,
-  ApiBearerAuth,
-  ApiCreatedResponse,
-  ApiNoContentResponse,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiPayloadTooLargeResponse,
-  ApiQuery,
-  ApiTags,
-  ApiUnauthorizedResponse,
-} from '@nestjs/swagger';
-import {
   CurrentUser,
   JwtAuthGuard,
   type JwtPayload,
@@ -46,50 +34,18 @@ const limitPipe = new ParsePaginationPipe({
   max: PROJECT_PAGINATION.maxLimit,
 });
 
-// Todas as rotas de projetos exigem usuário autenticado.
-@ApiTags('Projetos')
-@ApiBearerAuth()
+/** Todas as rotas de projetos exigem usuário autenticado. */
 @UseGuards(JwtAuthGuard)
-@ApiUnauthorizedResponse({ description: 'Token ausente, inválido ou expirado' })
 @Controller('projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Post()
-  @ApiCreatedResponse({ description: 'Projeto criado' })
-  @ApiBadRequestResponse({
-    description: 'Campos inválidos ou acima do limite de tamanho',
-  })
-  @ApiPayloadTooLargeResponse({
-    description: 'Corpo da requisição acima do limite do servidor',
-  })
   create(@Body() dto: ProjectWriteDto, @CurrentUser() user: JwtPayload) {
     return this.projectsService.create(dto, user.sub);
   }
 
   @Get()
-  @ApiQuery({
-    name: 'page',
-    required: false,
-    schema: {
-      type: 'integer',
-      minimum: 1,
-      maximum: PROJECT_PAGINATION.maxPage,
-      default: 1,
-    },
-  })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    schema: {
-      type: 'integer',
-      minimum: 1,
-      maximum: PROJECT_PAGINATION.maxLimit,
-      default: PROJECT_PAGINATION.defaultLimit,
-    },
-  })
-  @ApiOkResponse({ description: 'Página de projetos do usuário' })
-  @ApiBadRequestResponse({ description: 'page ou limit inválido' })
   list(
     @Query('page', pagePipe) page: number,
     @Query('limit', limitPipe) limit: number,
@@ -99,9 +55,6 @@ export class ProjectsController {
   }
 
   @Get(':id')
-  @ApiOkResponse({ description: 'Projeto encontrado' })
-  @ApiBadRequestResponse({ description: 'Id inválido' })
-  @ApiNotFoundResponse({ description: 'Projeto não encontrado' })
   findById(
     @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,
@@ -110,14 +63,6 @@ export class ProjectsController {
   }
 
   @Put(':id')
-  @ApiOkResponse({ description: 'Projeto atualizado' })
-  @ApiBadRequestResponse({
-    description: 'Id ou campos inválidos, ou acima do limite de tamanho',
-  })
-  @ApiNotFoundResponse({ description: 'Projeto não encontrado' })
-  @ApiPayloadTooLargeResponse({
-    description: 'Corpo da requisição acima do limite do servidor',
-  })
   update(
     @Param('id', ParseIdPipe) id: number,
     @Body() dto: ProjectWriteDto,
@@ -128,9 +73,6 @@ export class ProjectsController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiNoContentResponse({ description: 'Projeto removido' })
-  @ApiBadRequestResponse({ description: 'Id inválido' })
-  @ApiNotFoundResponse({ description: 'Projeto não encontrado' })
   remove(
     @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: JwtPayload,

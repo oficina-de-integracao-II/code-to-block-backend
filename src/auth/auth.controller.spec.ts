@@ -66,7 +66,10 @@ describe('AuthController', () => {
 
       await controller.logout(payload);
 
-      expect(authService.logout).toHaveBeenCalledWith('jti-atual', 1_700_000_000);
+      expect(authService.logout).toHaveBeenCalledWith(
+        'jti-atual',
+        1_700_000_000,
+      );
     });
   });
 

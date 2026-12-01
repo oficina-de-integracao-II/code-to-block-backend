@@ -1,22 +1,18 @@
-
 openapi: 3.1.0
 
 info:
   title: Code to Blocks API
   version: 0.1.0
   description: |
-    Contrato inicial da API do Code to Blocks.
-    Os endpoints documentados representam o comportamento planejado,
-    não necessariamente funcionalidades já implementadas.
+    API do Code to Block: autenticação, catálogo de funções do Arduino e
+    projetos dos usuários. O backend não compila nem executa código.
 
-    Decisões desta versão:
-    - Login Google recebe um Google Identity Services ID token.
-    - Login local e Google retornam accessToken e user.
-    - Leitura do catálogo de funções para qualquer usuário autenticado.
-    - Criação, edição e remoção de funções restritas ao perfil ADMIN (BE-16).
-    - Projetos têm limite de tamanho por campo (400) e de corpo da requisição, 100 kB (413).
-    - Corpo com mais de 1500 níveis de aninhamento retorna 400 em qualquer rota.
-    - A definição Blockly é uma proposta inicial para revisão com o frontend.
+    - Rotas protegidas usam o cabeçalho Authorization: Bearer <accessToken>;
+      token de uma conta removida retorna 401 onde o usuário é consultado.
+    - Erros saem no formato { statusCode, message, error }.
+    - Em qualquer rota, corpo com mais de 1500 níveis de aninhamento retorna 400.
+    - Erros de leitura do corpo mantêm o status 4xx (ex.: 415 para charset não
+      suportado).
 
 servers:
   - url: http://localhost:3000
@@ -49,12 +45,15 @@ paths:
                     type: string
                     const: ok
                 additionalProperties: false
+              example:
+                status: ok
 
   /auth/register:
     post:
       tags: [Auth]
       operationId: register
       summary: Cria uma conta com e-mail e senha
+      description: Cria a conta com perfil USER, grava a senha como hash bcrypt e já autentica.
       security: []
       requestBody:
         required: true
@@ -62,6 +61,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/RegisterRequest'
+            example:
+              nome: Ana Souza
+              email: ana@example.com
+              senha: senha-segura-123
       responses:
         '201':
           description: Conta criada
@@ -69,6 +72,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiJ9.exemplo.assinatura
+                user:
+                  id: 1
+                  nome: Ana Souza
+                  email: ana@example.com
+                  role: USER
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
@@ -77,6 +87,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                statusCode: 409
+                message: E-mail já cadastrado
+                error: Conflict
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -93,6 +107,9 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: ana@example.com
+              senha: senha-segura-123
       responses:
         '200':
           description: Login realizado
@@ -100,6 +117,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiJ9.exemplo.assinatura
+                user:
+                  id: 1
+                  nome: Ana Souza
+                  email: ana@example.com
+                  role: USER
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -108,6 +132,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                statusCode: 401
+                message: Credenciais inválidas
+                error: Unauthorized
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -117,9 +145,10 @@ paths:
       operationId: loginWithGoogle
       summary: Autentica com Google Identity Services
       description: |
-        Recebe um ID token emitido pelo Google Identity Services.
-        O backend valida a assinatura, a audiência e a expiração.
-        O cliente não deve enviar um access token do Google neste endpoint.
+        Recebe um ID token do Google Identity Services (não um access token). O
+        backend valida assinatura, audiência, expiração e e-mail verificado, e cria
+        a conta ou vincula pelo e-mail. Ao vincular, a senha local é descartada.
+        Sem GOOGLE_CLIENT_ID configurado, a rota responde 500.
       security: []
       requestBody:
         required: true
@@ -127,6 +156,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/GoogleLoginRequest'
+            example:
+              idToken: eyJhbGciOiJSUzI1NiJ9.id-token-do-google.assinatura
       responses:
         '200':
           description: Login Google realizado
@@ -134,6 +165,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
+              example:
+                accessToken: eyJhbGciOiJIUzI1NiJ9.exemplo.assinatura
+                user:
+                  id: 1
+                  nome: Ana Souza
+                  email: ana@example.com
+                  role: USER
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -142,6 +180,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                statusCode: 401
+                message: Token do Google inválido
+                error: Unauthorized
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -160,6 +202,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/User'
+              example:
+                id: 1
+                nome: Ana Souza
+                email: ana@example.com
+                role: USER
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
@@ -200,6 +247,21 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/FunctionSummary'
+              example:
+                - id: 1
+                  nome: Andar
+                  descricao: Move o robô para frente em velocidade moderada.
+                  codigoArduino: |-
+                    void Andar() {
+                      analogWrite(5, 128);
+                      analogWrite(6, 128);
+                    }
+                  blocoDefinicao:
+                    type: Andar
+                    message0: Andar
+                    colour: 230
+                    previousStatement: null
+                    nextStatement: null
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -219,6 +281,21 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FunctionWriteRequest'
+            example:
+              nome: Andar
+              descricao: Move o robô para frente em velocidade moderada.
+              codigoArduino: |-
+                void Andar() {
+                  analogWrite(5, 128);
+                  analogWrite(6, 128);
+                }
+              blocoDefinicao:
+                type: Andar
+                message0: Andar
+                colour: 230
+                previousStatement: null
+                nextStatement: null
+              parametros: null
       responses:
         '201':
           description: Função criada
@@ -226,6 +303,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FunctionDetail'
+              example:
+                id: 1
+                nome: Andar
+                descricao: Move o robô para frente em velocidade moderada.
+                codigoArduino: |-
+                  void Andar() {
+                    analogWrite(5, 128);
+                    analogWrite(6, 128);
+                  }
+                blocoDefinicao:
+                  type: Andar
+                  message0: Andar
+                  colour: 230
+                  previousStatement: null
+                  nextStatement: null
+                parametros: null
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -252,6 +345,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FunctionDetail'
+              example:
+                id: 1
+                nome: Andar
+                descricao: Move o robô para frente em velocidade moderada.
+                codigoArduino: |-
+                  void Andar() {
+                    analogWrite(5, 128);
+                    analogWrite(6, 128);
+                  }
+                blocoDefinicao:
+                  type: Andar
+                  message0: Andar
+                  colour: 230
+                  previousStatement: null
+                  nextStatement: null
+                parametros: null
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -275,6 +384,21 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FunctionWriteRequest'
+            example:
+              nome: Andar
+              descricao: Move o robô para frente em velocidade moderada.
+              codigoArduino: |-
+                void Andar() {
+                  analogWrite(5, 128);
+                  analogWrite(6, 128);
+                }
+              blocoDefinicao:
+                type: Andar
+                message0: Andar
+                colour: 230
+                previousStatement: null
+                nextStatement: null
+              parametros: null
       responses:
         '200':
           description: Função atualizada
@@ -282,6 +406,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FunctionDetail'
+              example:
+                id: 1
+                nome: Andar
+                descricao: Move o robô para frente em velocidade moderada.
+                codigoArduino: |-
+                  void Andar() {
+                    analogWrite(5, 128);
+                    analogWrite(6, 128);
+                  }
+                blocoDefinicao:
+                  type: Andar
+                  message0: Andar
+                  colour: 230
+                  previousStatement: null
+                  nextStatement: null
+                parametros: null
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -331,6 +471,19 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectWriteRequest'
+            example:
+              nome: Meu primeiro robô
+              codigoFonte: |-
+                Andar();
+                Pare();
+              estadoBlocos:
+                blocks:
+                  languageVersion: 0
+                  blocks:
+                    - type: Andar
+                      id: b1
+                      x: 20
+                      y: 20
       responses:
         '201':
           description: Projeto criado
@@ -338,6 +491,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Project'
+              example:
+                id: 1
+                nome: Meu primeiro robô
+                codigoFonte: |-
+                  Andar();
+                  Pare();
+                estadoBlocos:
+                  blocks:
+                    languageVersion: 0
+                    blocks:
+                      - type: Andar
+                        id: b1
+                        x: 20
+                        y: 20
+                criadoEm: 2026-11-20T13:00:00.000Z
+                atualizadoEm: 2026-11-21T09:30:00.000Z
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -348,6 +517,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                statusCode: 413
+                message: Corpo da requisição excede o limite do servidor
+                error: Payload Too Large
 
     get:
       tags: [Projects]
@@ -371,6 +544,7 @@ paths:
             minimum: 1
             maximum: 1000000
             default: 1
+          example: 1
         - name: limit
           in: query
           required: false
@@ -380,6 +554,7 @@ paths:
             minimum: 1
             maximum: 50
             default: 10
+          example: 10
       responses:
         '200':
           description: Página de projetos
@@ -387,6 +562,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectPage'
+              example:
+                items:
+                  - id: 1
+                    nome: Meu primeiro robô
+                    codigoFonte: |-
+                      Andar();
+                      Pare();
+                    estadoBlocos:
+                      blocks:
+                        languageVersion: 0
+                        blocks:
+                          - type: Andar
+                            id: b1
+                            x: 20
+                            y: 20
+                    criadoEm: 2026-11-20T13:00:00.000Z
+                    atualizadoEm: 2026-11-21T09:30:00.000Z
+                page: 1
+                limit: 10
+                total: 1
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -410,6 +605,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Project'
+              example:
+                id: 1
+                nome: Meu primeiro robô
+                codigoFonte: |-
+                  Andar();
+                  Pare();
+                estadoBlocos:
+                  blocks:
+                    languageVersion: 0
+                    blocks:
+                      - type: Andar
+                        id: b1
+                        x: 20
+                        y: 20
+                criadoEm: 2026-11-20T13:00:00.000Z
+                atualizadoEm: 2026-11-21T09:30:00.000Z
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -434,6 +645,19 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectWriteRequest'
+            example:
+              nome: Meu primeiro robô
+              codigoFonte: |-
+                Andar();
+                Pare();
+              estadoBlocos:
+                blocks:
+                  languageVersion: 0
+                  blocks:
+                    - type: Andar
+                      id: b1
+                      x: 20
+                      y: 20
       responses:
         '200':
           description: Projeto atualizado
@@ -441,6 +665,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Project'
+              example:
+                id: 1
+                nome: Meu primeiro robô
+                codigoFonte: |-
+                  Andar();
+                  Pare();
+                estadoBlocos:
+                  blocks:
+                    languageVersion: 0
+                    blocks:
+                      - type: Andar
+                        id: b1
+                        x: 20
+                        y: 20
+                criadoEm: 2026-11-20T13:00:00.000Z
+                atualizadoEm: 2026-11-21T09:30:00.000Z
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -453,12 +693,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+              example:
+                statusCode: 413
+                message: Corpo da requisição excede o limite do servidor
+                error: Payload Too Large
 
     delete:
       tags: [Projects]
       operationId: deleteProject
       summary: Exclui um projeto do usuário autenticado
-      description: Retorna 404 se o projeto não existir ou pertencer a outro usuário.
+      description: |-
+        Retorna 404 se o projeto não existir ou pertencer a outro usuário.
       security:
         - bearerAuth: []
       responses:
@@ -487,14 +732,19 @@ components:
       schema:
         type: integer
         minimum: 1
+      example: 1
 
   responses:
     TooManyRequests:
-      description: Muitas tentativas; limite de requisições excedido
+      description: "Limite excedido: 100 requisições por minuto por IP em cada rota /auth e, em login e cadastro, 5 por minuto por IP + e-mail. Os contadores ficam em memória."
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+          example:
+            statusCode: 429
+            message: Muitas tentativas; aguarde um minuto e tente de novo
+            error: Too Many Requests
 
     BadRequest:
       description: Requisição inválida ou campos fora do formato esperado
@@ -502,6 +752,32 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+          examples:
+            camposInvalidos:
+              summary: Campos inválidos
+              value:
+                statusCode: 400
+                message:
+                  - email must be an email
+                error: Bad Request
+            idInvalido:
+              summary: Id inválido
+              value:
+                statusCode: 400
+                message: O id deve ser um inteiro positivo
+                error: Bad Request
+            paginacaoInvalida:
+              summary: Paginação inválida
+              value:
+                statusCode: 400
+                message: limit deve ser um inteiro entre 1 e 50
+                error: Bad Request
+            aninhamento:
+              summary: Corpo aninhado demais
+              value:
+                statusCode: 400
+                message: Corpo da requisição excede a profundidade máxima de 1500 níveis
+                error: Bad Request
 
     Unauthorized:
       description: Token ausente, inválido, expirado ou revogado
@@ -509,6 +785,19 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+          examples:
+            semToken:
+              summary: Token ausente
+              value:
+                statusCode: 401
+                message: Token ausente
+                error: Unauthorized
+            tokenInvalido:
+              summary: Token inválido, expirado ou revogado
+              value:
+                statusCode: 401
+                message: Token inválido ou expirado
+                error: Unauthorized
 
     NotFound:
       description: Recurso não encontrado
@@ -516,6 +805,19 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+          examples:
+            funcao:
+              summary: Função inexistente
+              value:
+                statusCode: 404
+                message: Função não encontrada
+                error: Not Found
+            projeto:
+              summary: Projeto inexistente ou de outro usuário
+              value:
+                statusCode: 404
+                message: Projeto não encontrado
+                error: Not Found
 
     Forbidden:
       description: Usuário autenticado sem o perfil exigido pela rota
@@ -523,6 +825,10 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+          example:
+            statusCode: 403
+            message: Acesso não permitido para este perfil
+            error: Forbidden
 
     Conflict:
       description: Conflito com um recurso existente, como um nome ou type de bloco duplicado
@@ -530,6 +836,19 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiError'
+          examples:
+            nome:
+              summary: Nome repetido
+              value:
+                statusCode: 409
+                message: Já existe uma função com esse nome
+                error: Conflict
+            tipoDeBloco:
+              summary: type de bloco repetido
+              value:
+                statusCode: 409
+                message: Já existe uma função com esse tipo de bloco
+                error: Conflict
 
   schemas:
     RegisterRequest:
@@ -663,6 +982,7 @@ components:
           type: string
           minLength: 1
           pattern: '\S'
+          description: "Não é validado contra o nome: mantenha a assinatura void <nome>(), como nas funções do seed."
         parametros:
           description: Parâmetros específicos da função; ausente ou null limpa o valor.
           oneOf:
@@ -680,9 +1000,7 @@ components:
     BlocklyBlockDefinition:
       type: object
       description: |
-        Proposta inicial de definição de bloco Blockly.
-        Revisar os campos opcionais com o frontend antes de estabilizar o contrato.
-        Campos desconhecidos devem ser rejeitados.
+        Definição de bloco Blockly usada pelo editor. Campos desconhecidos são rejeitados.
       additionalProperties: false
       required: [type, message0]
       properties:
@@ -744,7 +1062,7 @@ components:
           maxLength: 10000
         estadoBlocos:
           type: object
-          description: Estado serializado dos blocos Blockly; no máximo 50000 caracteres como JSON e 1500 níveis de aninhamento no corpo. Chaves __proto__, constructor e prototype são removidas (proteção do NestJS contra prototype pollution).
+          description: Estado serializado dos blocos Blockly; no máximo 50000 caracteres como JSON e 1500 níveis de aninhamento no corpo. Chaves __proto__, constructor e prototype são removidas (proteção do NestJS contra prototype pollution). O limite de profundidade comporta cerca de 750 blocos encadeados.
           additionalProperties: true
         usuarioId:
           description: Aceito e ignorado; o dono do projeto é sempre o usuário do token.

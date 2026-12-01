@@ -1,6 +1,8 @@
 import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 
-// Chaves mascaradas pelo `redact` nativo do Nest em objetos e erros logados.
+/**
+ * Chaves mascaradas pelo `redact` nativo do Nest em objetos e erros logados.
+ */
 const CHAVES_SENSIVEIS = [
   'senha',
   'senhaHash',
@@ -11,8 +13,10 @@ const CHAVES_SENSIVEIS = [
   'authorization',
 ];
 
-// O `redact` nativo não olha texto (mensagem, stack). Estes padrões cobrem
-// JWT (nossos e do Google), hash bcrypt e cabeçalho Bearer dentro de strings.
+/**
+ * O `redact` nativo não olha texto (mensagem, stack). Estes padrões cobrem JWT
+ * (nossos e do Google), hash bcrypt e cabeçalho Bearer em strings.
+ */
 const SEGREDOS_EM_TEXTO = [
   /eyJ[\w-]+\.[\w-]+\.[\w-]*/g,
   /\$2[aby]?\$\d{2}\$[./A-Za-z0-9]{53}/g,
@@ -26,7 +30,7 @@ export function maskSecrets(text: string) {
   );
 }
 
-// Logger da aplicação: nunca imprime senha, hash ou token.
+/** Logger da aplicação: nunca imprime senha, hash ou token. */
 export class SafeLogger extends ConsoleLogger {
   constructor() {
     super({ redact: CHAVES_SENSIVEIS });
@@ -54,7 +58,7 @@ export class SafeLogger extends ConsoleLogger {
     );
   }
 
-  // O Nest chama com `undefined` quando não há stack, apesar da tipagem.
+  /** O Nest chama com `undefined` quando não há stack, apesar da tipagem. */
   protected printStackTrace(stack: string | undefined) {
     if (stack) super.printStackTrace(maskSecrets(stack));
   }

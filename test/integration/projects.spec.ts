@@ -32,7 +32,6 @@ describe('POST /projects (integração)', () => {
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 
@@ -54,7 +53,6 @@ describe('POST /projects (integração)', () => {
     }
   });
 
-  // Cria o usuário no banco e devolve o cabeçalho com um token dele.
   async function authAs(email: string) {
     const user = await prisma.user.create({ data: { nome: 'Ana', email } });
     const token = new JwtService({ secret: process.env.JWT_SECRET }).sign({
@@ -145,8 +143,10 @@ describe('POST /projects (integração)', () => {
     },
   );
 
-  // Estado do Blockly com `n` blocos em sequência (cada um no `next` do
-  // outro), com ids de 20 caracteres como os gerados pelo Blockly.
+  /**
+   * Estado do Blockly com `n` blocos em sequência (cada um no `next` do outro),
+   * com ids de 20 caracteres como os gerados pelo Blockly.
+   */
   function blocosEncadeados(n: number) {
     const id = (i: number) => String(i).padStart(20, '0');
     let block: object = { type: 'Andar', id: id(0) };

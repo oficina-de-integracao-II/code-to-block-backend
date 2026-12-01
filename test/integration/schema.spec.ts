@@ -1,5 +1,9 @@
 import type { PrismaClient } from '../../src/generated/prisma/client.js';
-import { cleanDatabase, getTestDatabase, teardownTestDatabase } from './setup.js';
+import {
+  cleanDatabase,
+  getTestDatabase,
+  teardownTestDatabase,
+} from './setup.js';
 
 describe('schema Prisma (migration inicial)', () => {
   let prisma: PrismaClient;

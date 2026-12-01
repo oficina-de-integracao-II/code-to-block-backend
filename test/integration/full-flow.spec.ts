@@ -25,7 +25,6 @@ describe('Fluxo completo da API (integração)', () => {
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 
@@ -68,7 +67,6 @@ describe('Fluxo completo da API (integração)', () => {
 
       const funcoes = await http().get('/functions').set(auth).expect(200);
       expectMatchesContract('get', '/functions', funcoes);
-      // Mesmas funções e na mesma ordem do painel FUNÇÕES do protótipo (RF06).
       expect(funcoes.body.map((fn: { nome: string }) => fn.nome)).toEqual(
         predefinedFunctions.map((fn) => fn.nome),
       );
@@ -90,7 +88,6 @@ describe('Fluxo completo da API (integração)', () => {
         .set(auth)
         .expect(200);
       expectMatchesContract('get', '/projects/{id}', carregado);
-      // Carregar devolve exatamente o projeto que foi salvo.
       expect(carregado.body).toEqual(criado.body);
 
       const logout = await http().post('/auth/logout').set(auth).expect(204);

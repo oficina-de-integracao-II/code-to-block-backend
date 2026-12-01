@@ -12,7 +12,11 @@ import {
   JwtAuthGuard,
   type JwtPayload,
 } from '../../src/auth/jwt-auth.guard.js';
-import { cleanDatabase, getTestDatabase, teardownTestDatabase } from './setup.js';
+import {
+  cleanDatabase,
+  getTestDatabase,
+  teardownTestDatabase,
+} from './setup.js';
 
 @Controller('protegido')
 class ProtegidoController {

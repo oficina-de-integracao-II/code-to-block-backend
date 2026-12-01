@@ -17,14 +17,16 @@ function toData(dto: ProjectWriteDto) {
   };
 }
 
-// Traduz os erros do banco que fazem parte do contrato da API.
+/**
+ * Traduz os erros do banco que fazem parte do contrato da API: P2003 indica que
+ * o usuário do token não existe mais, e P2025, que nenhum projeto desse dono
+ * tem o id.
+ */
 function toHttpError(error: unknown) {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    // P2003: o usuário do token não existe mais (conta removida).
     if (error.code === 'P2003') {
       return new UnauthorizedException('Token inválido ou expirado');
     }
-    // P2025: o update ou o delete não achou o id com esse dono.
     if (error.code === 'P2025') {
       return new NotFoundException(NOT_FOUND_MESSAGE);
     }
@@ -33,7 +35,7 @@ function toHttpError(error: unknown) {
   return error;
 }
 
-// Campos do contrato `Project`; usuarioId fica de fora da resposta.
+/** Campos do contrato `Project`; `usuarioId` fica de fora da resposta. */
 const projectSelect = {
   id: true,
   nome: true,
@@ -47,15 +49,17 @@ const projectSelect = {
 export class ProjectsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // Só os projetos do usuário, do atualizado há menos tempo para o mais antigo.
+  /**
+   * Só os projetos do usuário, do atualizado há menos tempo para o mais antigo.
+   * O id desempata datas iguais, para um item não se repetir nem sumir entre
+   * uma página e outra.
+   */
   async list(usuarioId: number, page: number, limit: number) {
     const where = { usuarioId };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.project.findMany({
         where,
         select: projectSelect,
-        // O id desempata datas iguais, para um item não se repetir nem sumir
-        // entre uma página e outra.
         orderBy: [{ atualizadoEm: 'desc' }, { id: 'desc' }],
         skip: (page - 1) * limit,
         take: limit,
@@ -66,8 +70,10 @@ export class ProjectsService {
     return { items, page, limit, total };
   }
 
-  // O dono faz parte da busca: projeto de outro usuário responde o mesmo 404
-  // de um id inexistente, sem revelar que ele existe.
+  /**
+   * O dono faz parte da busca: projeto de outro usuário responde o mesmo 404 de
+   * um id inexistente, sem revelar que ele existe.
+   */
   async findById(id: number, usuarioId: number) {
     const project = await this.prisma.project.findFirst({
       where: { id, usuarioId },
@@ -81,7 +87,7 @@ export class ProjectsService {
     return project;
   }
 
-  // O dono vem sempre do token; um usuarioId no corpo é ignorado.
+  /** O dono vem sempre do token; um `usuarioId` no corpo é ignorado. */
   async create(dto: ProjectWriteDto, usuarioId: number) {
     try {
       return await this.prisma.project.create({
@@ -93,9 +99,10 @@ export class ProjectsService {
     }
   }
 
-  // O dono entra no `where` do próprio update (e do delete), então a checagem e
-  // a escrita são uma operação só. O atualizadoEm é preenchido pelo Prisma
-  // (@updatedAt).
+  /**
+   * O dono entra no `where` do próprio update, então a checagem e a escrita são
+   * uma operação só (o mesmo vale para o `remove`).
+   */
   async update(id: number, dto: ProjectWriteDto, usuarioId: number) {
     try {
       return await this.prisma.project.update({

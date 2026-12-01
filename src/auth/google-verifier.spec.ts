@@ -14,7 +14,6 @@ describe('googleVerifierProvider', () => {
       get: () => clientId,
     } as unknown as ConfigService<Env, true>);
 
-  // Nenhuma chamada real ao Google: a verificação da lib é substituída.
   const googleReturns = (payload: TokenPayload) =>
     vi
       .spyOn(OAuth2Client.prototype, 'verifyIdToken')

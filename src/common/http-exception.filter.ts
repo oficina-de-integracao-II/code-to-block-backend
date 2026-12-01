@@ -41,7 +41,10 @@ function fromBodyParser(exception: unknown) {
   return new HttpException(String(message), status);
 }
 
-// Todo erro da API sai como { statusCode, message, error }.
+/**
+ * Todo erro da API sai como `{ statusCode, message, error }`; erros inesperados
+ * não expõem detalhes internos ao cliente.
+ */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
@@ -53,7 +56,6 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ? exception.getStatus()
       : HttpStatus.INTERNAL_SERVER_ERROR;
     const body = isHttp ? exception.getResponse() : undefined;
-    // Erro inesperado não expõe detalhes internos ao cliente.
     const message =
       typeof body === 'string'
         ? body

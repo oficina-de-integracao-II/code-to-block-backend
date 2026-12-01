@@ -6,9 +6,11 @@ import {
 
 type Options = { name: string; defaultValue: number; max: number };
 
-// Valida um parâmetro de paginação da query string (inteiro de 1 até `max`) e
-// aplica o padrão quando ele não é enviado. Parâmetro vazio ou repetido (que
-// chega como lista) é inválido.
+/**
+ * Valida um parâmetro de paginação da query string (inteiro de 1 até `max`) e
+ * aplica o padrão quando ele não é enviado. Parâmetro vazio ou repetido (que
+ * chega como lista) é inválido.
+ */
 @Injectable()
 export class ParsePaginationPipe implements PipeTransform<unknown, number> {
   constructor(private readonly options: Options) {}

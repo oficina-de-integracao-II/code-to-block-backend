@@ -1,8 +1,9 @@
-// Nomes que não podem virar função no sketch: palavras reservadas de C/C++
-// e nomes do Arduino que o código gerado já usa ou que o núcleo já define.
+/**
+ * Nomes que não podem virar função no sketch: palavras reservadas de C/C++ e
+ * nomes do Arduino que o código gerado já usa ou que o núcleo já define.
+ */
 // prettier-ignore
 export const RESERVED_NAMES = [
-  // C/C++
   'alignas', 'alignof', 'and', 'and_eq', 'asm', 'auto', 'bitand', 'bitor',
   'bool', 'break', 'case', 'catch', 'char', 'char8_t', 'char16_t', 'char32_t',
   'class', 'compl', 'concept', 'const', 'consteval', 'constexpr', 'constinit',
@@ -16,7 +17,6 @@ export const RESERVED_NAMES = [
   'struct', 'switch', 'template', 'this', 'thread_local', 'throw', 'true',
   'try', 'typedef', 'typeid', 'typename', 'union', 'unsigned', 'using',
   'virtual', 'void', 'volatile', 'wchar_t', 'while', 'xor', 'xor_eq',
-  // Arduino
   'main', 'setup', 'loop', 'boolean', 'byte', 'word', 'String', 'HIGH', 'LOW',
   'INPUT', 'OUTPUT', 'INPUT_PULLUP', 'LED_BUILTIN', 'pinMode', 'digitalWrite',
   'digitalRead', 'analogWrite', 'analogRead', 'delay', 'delayMicroseconds',

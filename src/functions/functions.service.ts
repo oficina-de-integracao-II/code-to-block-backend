@@ -23,12 +23,11 @@ function toData(dto: FunctionWriteDto) {
     descricao: dto.descricao,
     codigoArduino: dto.codigoArduino,
     blocoDefinicao: dto.blocoDefinicao,
-    // Campo Json opcional não aceita `null` direto no Prisma: usa DbNull.
     parametros: dto.parametros ?? Prisma.DbNull,
   };
 }
 
-// Traduz os erros do banco que fazem parte do contrato da API.
+/** Traduz os erros do banco que fazem parte do contrato da API. */
 function toHttpError(error: unknown) {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') {
@@ -66,9 +65,11 @@ export class FunctionsService {
     return fn;
   }
 
-  // O Blockly identifica o bloco pelo `type`: duas funções com o mesmo type
-  // fariam uma definição substituir a outra no editor. Uma função com o mesmo
-  // nome fica de fora: esse conflito o banco já acusa com a mensagem de nome.
+  /**
+   * O Blockly identifica o bloco pelo `type`: duas funções com o mesmo type
+   * fariam uma definição substituir a outra no editor. Uma função com o mesmo
+   * nome fica de fora, pois esse conflito o banco já acusa.
+   */
   private async ensureBlockTypeIsFree(
     dto: FunctionWriteDto,
     ignoreId?: number,

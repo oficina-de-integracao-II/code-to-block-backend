@@ -1,7 +1,9 @@
-// Paginação do GET /projects.
+/**
+ * Paginação do GET /projects. `maxPage` existe para um número absurdo receber
+ * 400 em vez de estourar o OFFSET.
+ */
 export const PROJECT_PAGINATION = {
   defaultLimit: 10,
   maxLimit: 50,
-  // Teto só para um número absurdo receber 400, e não estourar o OFFSET.
   maxPage: 1_000_000,
 } as const;

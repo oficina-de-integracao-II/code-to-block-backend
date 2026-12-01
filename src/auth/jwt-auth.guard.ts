@@ -14,7 +14,10 @@ export type JwtPayload = { sub: number; role: Role; jti: string; exp: number };
 
 type AuthenticatedRequest = Request & { user?: JwtPayload };
 
-// Uso: @UseGuards(JwtAuthGuard) na rota; o payload fica em request.user.
+/**
+ * Exige um Bearer token válido e não revogado; o payload fica em
+ * `request.user`.
+ */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -50,7 +53,7 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-// Injeta o payload do token validado pelo JwtAuthGuard.
+/** Injeta o payload do token validado pelo `JwtAuthGuard`. */
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext) =>
     context.switchToHttp().getRequest<AuthenticatedRequest>().user,

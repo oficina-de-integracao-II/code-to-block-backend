@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { Roles, RolesGuard } from './roles.guard.js';
 
-// Handlers de exemplo: o Nest lê os metadados direto da função da rota.
 class RotasDeExemplo {}
 const somenteAdmin = () => {};
 const livre = () => {};
@@ -21,7 +20,9 @@ describe('RolesGuard', () => {
     prisma as unknown as PrismaService,
   );
 
-  // O perfil do token é sempre ADMIN: quem decide é o perfil salvo no banco.
+  /**
+   * O perfil do token é sempre ADMIN: quem decide é o perfil salvo no banco.
+   */
   const contextFor = (handler: () => void, user?: { sub: number }) =>
     ({
       getHandler: () => handler,

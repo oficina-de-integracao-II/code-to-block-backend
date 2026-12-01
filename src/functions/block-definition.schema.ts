@@ -38,8 +38,10 @@ export function validateBlockDefinition(value: unknown): BlockDefinition {
   );
 }
 
-// Decorator para DTOs: aplica o mesmo schema e responde 400 com o motivo,
-// no mesmo formato dos demais erros de validação de campo.
+/**
+ * Decorator para DTOs: aplica o schema do bloco e responde 400 com o motivo, no
+ * mesmo formato dos demais erros de validação de campo.
+ */
 export function IsBlockDefinition() {
   return ValidateBy({
     name: 'isBlockDefinition',

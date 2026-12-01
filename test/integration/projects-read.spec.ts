@@ -21,7 +21,6 @@ describe('GET /projects e GET /projects/:id (integração)', () => {
     prisma = db.prisma;
     process.env.DATABASE_URL = db.url;
 
-    // Importar somente depois de configurar o ambiente.
     const { AppModule } = await import('../../src/app.module.js');
     const { setupApp } = await import('../../src/setup-app.js');
 
@@ -43,7 +42,6 @@ describe('GET /projects e GET /projects/:id (integração)', () => {
     }
   });
 
-  // Cria o usuário no banco e devolve o cabeçalho com um token dele.
   async function authAs(email: string) {
     const user = await prisma.user.create({ data: { nome: 'Ana', email } });
     const token = new JwtService({ secret: process.env.JWT_SECRET }).sign({
@@ -54,7 +52,7 @@ describe('GET /projects e GET /projects/:id (integração)', () => {
     return { user, header: `Bearer ${token}` };
   }
 
-  // `dia` define a data da última atualização, para controlar a ordem.
+  /** `dia` define a data da última atualização, para controlar a ordem. */
   function createProject(usuarioId: number, nome: string, dia: number) {
     return prisma.project.create({
       data: {

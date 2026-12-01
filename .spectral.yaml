@@ -4,4 +4,6 @@ extends:
 rules:
   operation-operationId: error
   operation-description: warn
+  oas3-valid-media-example: error
+  oas3-valid-schema-example: error
   info-contact: off
